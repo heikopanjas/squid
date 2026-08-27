@@ -1,0 +1,61 @@
+.gitattributes:
+  original_sha: b06645d6d1fca42aa742230b5ea0875ba8b996198073db1872402a9ca7ac6356
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.610764+00:00
+  lang: []
+  agent: []
+  ref_count: 0
+  category: integration
+.claude/skills/git-workflow/SKILL.md:
+  original_sha: e77221a6957de986cdd456c69f80d4009ac8bf5e118a3e926c47260746ae92be
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.611190+00:00
+  lang: []
+  agent:
+  - claude
+  ref_count: 1
+  category: skill
+UPDATES.md:
+  original_sha: ff56fd563cb60b9073230b3b0721e5687c98fd7888129b47f2bbc557e9c9c940
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.610767+00:00
+  lang: []
+  agent: []
+  ref_count: 0
+  category: integration
+.claude/skills/semantic-versioning/SKILL.md:
+  original_sha: d313d5c1a851aaf9b8cebc250e280cbe37bc70fdb06d95f74de6b60eafdf5f4d
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.611360+00:00
+  lang: []
+  agent:
+  - claude
+  ref_count: 1
+  category: skill
+.claude/skills/recent-updates/SKILL.md:
+  original_sha: 27fbb14192738a4e76042bf7322b4b529f4996354fa427700624deccd3ef6dc9
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.611519+00:00
+  lang: []
+  agent:
+  - claude
+  ref_count: 1
+  category: skill
+AGENTS.md:
+  original_sha: 876c405f06ec2949d728855c7d45e610fd7174084892ac0a9f86496735f582a2
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.610686+00:00
+  lang: []
+  agent:
+  - claude
+  ref_count: 1
+  category: main
+.claude/commands/init-session.md:
+  original_sha: 0d2fd81c4fbae776c4b4f050bd0394e913796c6e597297487ca34d8e78ec5d7d
+  template_version: 5
+  installed_date: 2026-08-27T22:15:19.610971+00:00
+  lang: []
+  agent:
+  - claude
+  ref_count: 1
+  category: agent
