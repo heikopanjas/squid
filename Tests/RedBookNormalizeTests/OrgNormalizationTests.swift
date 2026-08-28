@@ -163,6 +163,31 @@ struct OrgNormalizationTests {
         #expect(paragraph.inlines == [.text("line one\nline two")])
     }
 
+    @Test(arguments: [
+        ("*bold*", Inline.strong([.text("bold")])),
+        ("/italic/", Inline.emphasis([.text("italic")])),
+        ("_underline_", Inline.underline([.text("underline")])),
+        ("+strike+", Inline.strikethrough([.text("strike")]))
+    ])
+    func eachEmphasisMarkerNormalizesToItsInlineCase(source: String, expected: Inline) throws {
+        let result = try self.normalize(source)
+        guard case .paragraph(let paragraph) = result.document.blocks[0] else {
+            Issue.record("expected .paragraph")
+            return
+        }
+        #expect(paragraph.inlines == [expected])
+    }
+
+    @Test(arguments: ["~code~", "=code="])
+    func bothLiteralMarkersNormalizeToCode(source: String) throws {
+        let result = try self.normalize(source)
+        guard case .paragraph(let paragraph) = result.document.blocks[0] else {
+            Issue.record("expected .paragraph")
+            return
+        }
+        #expect(paragraph.inlines == [.code("code")])
+    }
+
     @Test
     func documentMetadataStaysEmpty() throws {
         let result = try self.normalize("* Title\n\nBody.")

@@ -18,6 +18,7 @@ struct OrgRoundTripTests {
         "trailing newline\n",
         "\n\n\n",
         "  #+BEGIN_SRC swift\n  indented body\n  #+END_SRC",
+        "A *bold* /italic/ ~code~ =verbatim= _underline_ +strike+ paragraph.\n",
     ]
 
     @Test(arguments: Self.fixtures)

@@ -5,6 +5,10 @@ public enum StyleSelector: Sendable, Hashable {
     case heading(level: Int)
     case codeBlock
     case inlineCode
+    case emphasis
+    case strong
+    case underline
+    case strikethrough
     case quote
     case list(depth: Int)
     case orgTodoKeyword(String)

@@ -43,6 +43,8 @@ struct InlineTests {
         #expect(Inline.text("a") != Inline.text("b"))
         #expect(Inline.emphasis([.text("a")]) == Inline.emphasis([.text("a")]))
         #expect(Inline.strong([.text("a")]) == Inline.strong([.text("a")]))
+        #expect(Inline.underline([.text("a")]) == Inline.underline([.text("a")]))
+        #expect(Inline.strikethrough([.text("a")]) == Inline.strikethrough([.text("a")]))
         #expect(Inline.code("c") == Inline.code("c"))
         #expect(Inline.link(Link(rawDestination: "t", label: [])) == Inline.link(Link(rawDestination: "t", label: [])))
         #expect(Inline.image(image) == Inline.image(image))

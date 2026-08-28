@@ -152,6 +152,31 @@ struct MarkdownNormalizationTests {
         #expect(paragraph.inlines == [.text("line one\nline two")])
     }
 
+    @Test(arguments: [
+        ("*em*", Inline.emphasis([.text("em")])),
+        ("_em_", Inline.emphasis([.text("em")])),
+        ("**strong**", Inline.strong([.text("strong")])),
+        ("__strong__", Inline.strong([.text("strong")]))
+    ])
+    func eachEmphasisMarkerNormalizesToItsInlineCase(source: String, expected: Inline) throws {
+        let result = try self.normalize(source)
+        guard case .paragraph(let paragraph) = result.document.blocks[0] else {
+            Issue.record("expected .paragraph")
+            return
+        }
+        #expect(paragraph.inlines == [expected])
+    }
+
+    @Test
+    func codeSpanNormalizesToCode() throws {
+        let result = try self.normalize("`code`")
+        guard case .paragraph(let paragraph) = result.document.blocks[0] else {
+            Issue.record("expected .paragraph")
+            return
+        }
+        #expect(paragraph.inlines == [.code("code")])
+    }
+
     @Test
     func documentMetadataStaysEmpty() throws {
         let result = try self.normalize("# Title\n\nBody.")

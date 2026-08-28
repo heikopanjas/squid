@@ -61,4 +61,21 @@ struct CrossFormatEquivalenceTests {
         let markdown = try self.normalizeMarkdown("# Heading\n\nParagraph.\n\n```swift\ncode\n```")
         #expect(org == markdown)
     }
+
+    @Test
+    func emphasisStrongAndCodeAreEquivalentAcrossFormats() throws {
+        let org = try self.normalizeOrg("*b* /i/ ~c~")
+        let markdown = try self.normalizeMarkdown("**b** *i* `c`")
+        #expect(org == markdown)
+    }
+
+    // Two documented asymmetries, not tested here:
+    // - org's `_underline_` and `+strike+` have no simplified-Markdown
+    //   counterpart (Markdown has no strikethrough/underline marker in this
+    //   phase), so they cannot be cross-format compared.
+    // - Markdown's no-intraword-`_` rule means "snake_case" normalizes
+    //   differently across formats: org has no such rule (its guard is
+    //   purely about the adjacent character, not alphanumeric-ness), so
+    //   `_snake_` alone would already diverge. This is a real, accepted gap
+    //   in the "one semantic model" thesis this suite otherwise verifies.
 }

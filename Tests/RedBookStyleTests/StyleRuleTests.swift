@@ -31,10 +31,11 @@ struct StyleRuleTests {
     func selectorCasesAreDistinctAndHashable() {
         let selectors: Set<StyleSelector> = [
             .document, .paragraph, .heading(level: 1), .heading(level: 2), .codeBlock,
-            .inlineCode, .quote, .list(depth: 0), .list(depth: 1),
+            .inlineCode, .emphasis, .strong, .underline, .strikethrough, .quote,
+            .list(depth: 0), .list(depth: 1),
             .orgTodoKeyword("TODO"), .orgTodoKeyword("DONE"), .orgPropertyDrawer
         ]
-        #expect(selectors.count == 12)
+        #expect(selectors.count == 16)
         #expect(StyleSelector.heading(level: 1) != StyleSelector.heading(level: 2))
         #expect(StyleSelector.orgTodoKeyword("TODO") != StyleSelector.orgTodoKeyword("DONE"))
     }

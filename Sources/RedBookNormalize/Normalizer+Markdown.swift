@@ -64,6 +64,18 @@ extension Normalizer {
                 title: link.title,
                 span: link.span
             ))
+
+        case .emphasis(let emphasis):
+            let children = self.normalizeMarkdownInlines(emphasis.children)
+            switch emphasis.marker {
+            case .asterisk, .underscore:
+                return .emphasis(children)
+            case .doubleAsterisk, .doubleUnderscore:
+                return .strong(children)
+            }
+
+        case .codeSpan(let codeSpan):
+            return .code(self.normalizeLineEndings(codeSpan.text))
         }
     }
 }

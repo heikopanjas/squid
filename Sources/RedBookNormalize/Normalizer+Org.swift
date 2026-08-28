@@ -66,6 +66,24 @@ extension Normalizer {
                 label: self.normalizeOrgInlines(link.label),
                 span: link.span
             ))
+
+        case .emphasis(let emphasis):
+            let children = self.normalizeOrgInlines(emphasis.children)
+            switch emphasis.marker {
+            case .asterisk:
+                return .strong(children)
+            case .slash:
+                return .emphasis(children)
+            case .underscore:
+                return .underline(children)
+            case .plus:
+                return .strikethrough(children)
+            }
+
+        case .literal(let literal):
+            // Both `~` and `=` mean the same thing semantically — a single
+            // verbatim code span — so there is no marker switch here.
+            return .code(self.normalizeLineEndings(literal.text))
         }
     }
 }

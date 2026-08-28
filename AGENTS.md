@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-08-28
+**Last updated:** 2026-08-28 (v0.3.0)
 
 <!-- {preamble} -->
 
@@ -116,10 +116,39 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   inline links, and code blocks (`#+BEGIN_SRC`/fenced), plus a table-driven recognizer that
   routes lists, tables, block quotes, drawers, thematic breaks, and other unimplemented
   constructs to a lossless `.unknown`/`RawBlock` fallback rather than misreading them as
-  paragraph text. `Normalizer` maps both syntax trees into the shared `Document`. Not yet
-  implemented: property drawers, metadata keywords/front matter, emphasis/strong, images,
-  tables, lists, inline code spans (a known limitation — see `MarkdownInlineParser`'s doc
-  comment). See `Docs/redbook_software_design.md` for the full target scope
+  paragraph text. As of v0.3.0, both inline parsers also handle emphasis/strong (org
+  `*bold*`/`/italic/`/`_underline_`/`+strikethrough+`; Markdown `*em*`/`_em_`/`**strong**`/
+  `__strong__`) and inline code (org `~code~`/`=verbatim=`; Markdown `` `code` ``), each
+  recursively so emphasis can nest and contain links, while org's `~`/`=` and Markdown's
+  code spans stay non-recursive and byte-exact. `Normalizer` maps both syntax trees into
+  the shared `Document`, including these new inline cases. Not yet implemented: property
+  drawers, metadata keywords/front matter, images, tables, lists. See
+  `Docs/redbook_software_design.md` for the full target scope
+- **Markdown emphasis matching is simplified, not CommonMark-spec-complete:** no full
+  left/right-flanking delimiter-run algorithm or rule-of-three constraint — see
+  `MarkdownInlineParser`'s doc comment for exactly what's covered. A run of 3 asterisks/
+  underscores opens as strong (length 2) and leaves the remainder for the next iteration,
+  which is what makes `***x***` nest strong containing emphasis without special-casing.
+  A link is never allowed to nest inside its own label (`allowsLink: Bool` threaded through
+  the parser) — org needs no such flag, since its label-boundary scan already excludes raw
+  `[`. `Inline` gained `.underline`/`.strikethrough` cases beyond the design doc's listed
+  enum for org's `_underline_`/`+strikethrough+`; `StyleSelector` gained matching
+  `.emphasis`/`.strong`/`.underline`/`.strikethrough` cases alongside the existing
+  `.inlineCode`, so a theme — not a parser — decides whether emphasis renders italic
+- **Recursive delimiter parsing invariants** (both `OrgInlineParser` and `MarkdownInlineParser`):
+  the closer test — does the cursor match a delimiter an enclosing call is waiting to
+  close on — always runs *before* dispatch, since every marker recognized is also its own
+  closer; dispatching first would make a nested call mistake its parent's closer for a
+  fresh opener. A failed delimiter attempt never flushes or emits its own node — it
+  restores the pre-attempt checkpoint and advances exactly one character, letting the
+  delimiter fall into the surrounding text run, exactly like a failed link. Empty content
+  fails the attempt (needed explicitly for Markdown, which has no rule preventing it;
+  structurally impossible for org, whose "marker not immediately followed by the same
+  marker" opener rule already guarantees it, so no separate empty-content branch exists
+  there — adding one would be dead code under the coverage gate). Recursion depth is
+  bounded by the closer test itself, not by a separate "already open" guard — by the time
+  dispatch reaches a marker, the closer test guarantees that exact marker isn't already
+  open, so such a guard is unreachable dead code; don't add one back
 - **Scanning primitives live in `RedBookCore` at `package` access** (`SourceScanner`,
   `SourceLine`, `LineReader`), not `public` — they're shared parser plumbing, not shipped
   API. Widen to `public` only if an external consumer genuinely needs them; that direction is
@@ -133,10 +162,10 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   is a real bug: `"\r\n"` is a single Swift `Character`, so Character-level substring search
   never matches a bare `"\r"` against it — use `text.utf8.contains(0x0D)` instead
 - **`Sources/` and `Tests/` both follow the `swift-coding-conventions` skill's one-primary-type-
-  per-file rule** (`Sources/` 58 files as of v0.2.1, up from 33; `Tests/` 28, up from 23 — e.g.
-  `Block.swift`'s enum and its nine payload structs each moved to their own file). Load that
-  skill before writing, reviewing, or refactoring any Swift code in this repo, per Swift Coding
-  Standards below
+  per-file rule** (`Sources/` 82 files as of v0.3.0, up from 75 — the new emphasis/literal/
+  code-span types and their marker enums, one per file; `Tests/` 30, up from 28 — the two new
+  inline round-trip property suites). Load that skill before writing, reviewing, or
+  refactoring any Swift code in this repo, per Swift Coding Standards below
 - **Swift Testing conventions** (from the `swift-testing-pro` skill, loaded alongside
   `swift-coding-conventions` for `Tests/` work): don't add `@Suite` to a test struct unless it
   needs a name or traits — any type containing `@Test` methods is automatically a suite; never
@@ -165,8 +194,9 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   result to a local `let` first, then `#expect` the local
 - Run with `swift test`
 - **Coverage goal: 100% line and region coverage across every `Sources/` target — achieved as
-  of v0.2.0** (58 source files, 573 regions, 1578 lines, 292 tests), tracked with
-  `Scripts/coverage.sh` (wraps `swift test --enable-code-coverage` + `xcrun llvm-cov report`).
+  of v0.2.0** and held through v0.3.0 (82 source files, 750 regions, 2011 lines, 346 tests),
+  tracked with `Scripts/coverage.sh` (wraps `swift test --enable-code-coverage` +
+  `xcrun llvm-cov report`).
   Region coverage is the stricter of the two metrics and the one to watch — a line with an
   uncovered branch still reports as a covered line. Unreachable defensive code should not be
   covered by contrived tests; prefer making the impossible state unrepresentable, or leave the

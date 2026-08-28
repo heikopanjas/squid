@@ -18,6 +18,7 @@ struct MarkdownRoundTripTests {
         "\n\n\n",
         "  ```swift\n  indented body\n  ```",
         "# See [a](b \"c\")\n\nParagraph with [a link](dest) inline and [unterminated\n",
+        "A *em* **strong** `code` paragraph.\n",
     ]
 
     @Test(arguments: Self.fixtures)

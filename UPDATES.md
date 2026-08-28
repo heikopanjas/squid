@@ -4,6 +4,54 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-08-28 (v0.3.0, emphasis/strong/inline-code parsing for org and Markdown)
+
+- implemented emphasis, strong emphasis, and inline code spans in both `OrgInlineParser`
+  and `MarkdownInlineParser` — org: `*bold*`, `/italic/`, `_underline_`, `+strikethrough+`,
+  `~code~`, `=verbatim=`; Markdown: `*em*`, `_em_`, `**strong**`, `__strong__`, `` `code` ``
+  — closing the gap called out in `MarkdownInlineParser`'s former doc comment and in
+  `AGENTS.md`'s "not yet implemented" list. `Inline.emphasis`/`.strong`/`.code` already
+  existed in `RedBookCore` unproduced; this was a parser + normalizer gap, not a model gap
+- fixed a real bug along the way: a Markdown backtick code span such as `` `see [a](b)` ``
+  previously had its bracket syntax parsed as a real link; the inline dispatch loop now
+  tries a code span first, so it binds tighter than a link
+- added `Inline.underline`/`.strikethrough` to `RedBookCore` (beyond the design doc's
+  listed enum) for org's `_underline_`/`+strikethrough+`, and `StyleSelector.emphasis`/
+  `.strong`/`.underline`/`.strikethrough` to `RedBookStyle` alongside the existing
+  `.inlineCode`, so a theme — not a parser — decides whether emphasis renders italic
+- both parsers were rewritten around a recursive `parseInlines(within:)` that tracks a
+  stack of open delimiters, so emphasis nests and can contain links/other markers; org's
+  `~`/`=` and Markdown's code spans stay non-recursive and byte-exact, matching org's own
+  rule that verbatim content is never re-parsed (e.g. `~[[a][b]]~` never parses a link)
+- Markdown emphasis matching is explicitly simplified, not CommonMark-spec-complete: no
+  full left/right-flanking delimiter-run algorithm or rule-of-three constraint, `_`
+  rejected intraword, a run of 3 opens as strong (length 2) leaving the remainder for the
+  next iteration (so `***x***` nests strong containing emphasis without special-casing),
+  and a link is never allowed to nest inside its own label (an `allowsLink` flag threaded
+  through the parser — org needs no such flag, since its label-boundary scan already
+  excludes raw `[`)
+- two design points worth remembering for future parser work: the closer test always runs
+  before dispatch (every marker recognized here is also its own closer, so dispatching
+  first would make a nested call consume its parent's closer as a fresh opener), and no
+  "already open" guard is needed on top of that closer test — by the time dispatch reaches
+  a marker, the closer test already guarantees it isn't open, so such a guard would be
+  unreachable dead code under the coverage gate (found and removed during implementation,
+  once for org's `OrgEmphasisMarker` and once for Markdown's `MarkdownEmphasisMarker`)
+- added two new inline round-trip property test suites (`OrgInlineRoundTripTests`,
+  `MarkdownInlineRoundTripTests`) asserting every top-level inline node's span, sliced
+  directly from the source, tiles the region exactly — the existing block-level round-trip
+  suites concatenate block `fullSpan`s and so cannot see inline structure at all; this was
+  the only coverage that would have caught a lost or duplicated character in the new
+  parsers' flush bookkeeping
+- verified: `swift test` (346 tests, up from 292) and `Scripts/coverage.sh` both green,
+  100% line and region coverage held across all `Sources/` targets (750 regions, 2011
+  lines, up from 573/1578)
+- bump `VERSION` 0.2.1 to 0.3.0 (MINOR): new parser behavior plus new public API surface
+  (`Inline.underline`/`.strikethrough`, `StyleSelector` additions, new `OrgEmphasis`/
+  `OrgLiteral`/`MarkdownEmphasis`/`MarkdownCodeSpan` types and their marker enums) with no
+  removal or behavior change to existing public API, matching the semantic-versioning
+  skill's MINOR criteria
+
 ### 2026-08-28 (v0.2.1, full swift-coding-conventions + swift-testing-pro retrofit of Tests/)
 
 - bump `VERSION` 0.2.0 to 0.2.1 (PATCH): this retrofit and the preceding `Sources/` retrofit are

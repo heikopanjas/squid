@@ -45,6 +45,10 @@ func stripSpans(_ inline: Inline) -> Inline {
         return .emphasis(inlines.map(stripSpans))
     case .strong(let inlines):
         return .strong(inlines.map(stripSpans))
+    case .underline(let inlines):
+        return .underline(inlines.map(stripSpans))
+    case .strikethrough(let inlines):
+        return .strikethrough(inlines.map(stripSpans))
     case .code(let code):
         return .code(code)
     case .link(let link):
