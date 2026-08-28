@@ -41,18 +41,27 @@ struct CrossFormatEquivalenceTests {
     }
 
     @Test
-    func unrecognizedConstructBecomesEquivalentRawBlockShapeAcrossFormats() throws {
-        // Different `format` tag is expected and correct — each raw block
-        // remembers which source language it came from.
-        let org = try self.normalizeOrg("- item")
-        let markdown = try self.normalizeMarkdown("- item")
-        guard case .raw(let orgRaw) = org.blocks[0], case .raw(let markdownRaw) = markdown.blocks[0] else {
-            Issue.record("expected .raw on both sides")
+    func unrecognizedConstructsNormalizeToRawBlocksWithTheirOwnFormatTag() throws {
+        // No shared source text is unrecognized in both formats anymore now
+        // that lists are real nodes on both sides, so this checks each
+        // format's own still-unrecognized construct independently — the
+        // point being each raw block remembers which source language it
+        // came from, not that the two inputs are textually identical.
+        let org = try self.normalizeOrg("| a | table |")
+        guard case .raw(let orgRaw) = org.blocks[0] else {
+            Issue.record("expected .raw for org")
             return
         }
-        #expect(orgRaw.text == markdownRaw.text)
         #expect(orgRaw.format == .org)
+        #expect(orgRaw.text == "| a | table |")
+
+        let markdown = try self.normalizeMarkdown("> a quote")
+        guard case .raw(let markdownRaw) = markdown.blocks[0] else {
+            Issue.record("expected .raw for markdown")
+            return
+        }
         #expect(markdownRaw.format == .markdown)
+        #expect(markdownRaw.text == "> a quote")
     }
 
     @Test
@@ -66,6 +75,27 @@ struct CrossFormatEquivalenceTests {
     func emphasisStrongAndCodeAreEquivalentAcrossFormats() throws {
         let org = try self.normalizeOrg("*b* /i/ ~c~")
         let markdown = try self.normalizeMarkdown("**b** *i* `c`")
+        #expect(org == markdown)
+    }
+
+    @Test
+    func flatListIsEquivalentAcrossFormats() throws {
+        let org = try self.normalizeOrg("- one\n- two")
+        let markdown = try self.normalizeMarkdown("- one\n- two")
+        #expect(org == markdown)
+    }
+
+    @Test
+    func nestedListIsEquivalentAcrossFormats() throws {
+        let org = try self.normalizeOrg("- one\n  - nested\n- two")
+        let markdown = try self.normalizeMarkdown("- one\n  - nested\n- two")
+        #expect(org == markdown)
+    }
+
+    @Test
+    func orderedListWithNonOneStartIsEquivalentAcrossFormats() throws {
+        let org = try self.normalizeOrg("5. five\n6. six")
+        let markdown = try self.normalizeMarkdown("5. five\n6. six")
         #expect(org == markdown)
     }
 

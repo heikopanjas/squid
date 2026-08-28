@@ -34,6 +34,29 @@ extension Normalizer {
             ))
             return (block, diagnostics)
 
+        case .list(let list):
+            var diagnostics: [Diagnostic] = []
+            let items = list.items.map { item -> ListItem in
+                var itemBlocks: [Block] = []
+                for node in item.blocks {
+                    guard let (itemBlock, nodeDiagnostics) = self.normalizeMarkdownNode(node) else {
+                        continue
+                    }
+                    itemBlocks.append(itemBlock)
+                    diagnostics.append(contentsOf: nodeDiagnostics)
+                }
+                return ListItem(blocks: itemBlocks, span: item.span)
+            }
+            let kind: ListKind
+            switch list.kind {
+            case .unordered:
+                kind = .unordered
+            case .ordered(_, let start):
+                kind = .ordered(start: start)
+            }
+            let block = Block.list(ListBlock(kind: kind, items: items, span: list.span))
+            return (block, diagnostics)
+
         case .blank:
             return nil
 

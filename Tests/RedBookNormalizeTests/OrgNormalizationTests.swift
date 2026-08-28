@@ -82,14 +82,14 @@ struct OrgNormalizationTests {
 
     @Test
     func unknownLineNormalizesToRawBlockWithNoDiagnostic() throws {
-        let result = try self.normalize("- a list item")
+        let result = try self.normalize("| a | table |")
         #expect(result.diagnostics.isEmpty == true)
         guard case .raw(let raw) = result.document.blocks[0] else {
             Issue.record("expected .raw")
             return
         }
         #expect(raw.format == .org)
-        #expect(raw.text == "- a list item")
+        #expect(raw.text == "| a | table |")
     }
 
     @Test
@@ -186,6 +186,51 @@ struct OrgNormalizationTests {
             return
         }
         #expect(paragraph.inlines == [.code("code")])
+    }
+
+    @Test
+    func orderedListCapturesStartNumber() throws {
+        let result = try self.normalize("5. five\n6. six")
+        guard case .list(let list) = result.document.blocks[0] else {
+            Issue.record("expected .list")
+            return
+        }
+        #expect(list.kind == .ordered(start: 5))
+        #expect(list.items.count == 2)
+    }
+
+    @Test
+    func nestedListNormalizesToNestedListBlock() throws {
+        let result = try self.normalize("- one\n  - nested\n- two")
+        guard case .list(let list) = result.document.blocks[0] else {
+            Issue.record("expected .list")
+            return
+        }
+        #expect(list.items.count == 2)
+        let firstItem = list.items[0]
+        // The item's own text ("one") and the nested sublist are both
+        // present, in that order — the paragraph accumulator is flushed
+        // before recursing into the nested list.
+        #expect(firstItem.blocks.count == 2)
+        guard case .list(let nested) = firstItem.blocks[1] else {
+            Issue.record("expected nested .list")
+            return
+        }
+        #expect(nested.kind == .unordered)
+        #expect(nested.items.count == 1)
+    }
+
+    @Test
+    func looseListBlankLineBetweenItemsIsDropped() throws {
+        let result = try self.normalize("- one\n\n- two")
+        guard case .list(let list) = result.document.blocks[0] else {
+            Issue.record("expected .list")
+            return
+        }
+        #expect(list.items.count == 2)
+        // The blank separator is trivia dropped during normalization, same
+        // as top-level `.blank` nodes — it produces no `Block`.
+        #expect(list.items[0].blocks.count == 1)
     }
 
     @Test

@@ -9,6 +9,7 @@ public enum MarkdownNode: Sendable, Equatable {
     case heading(MarkdownHeading)
     case paragraph(MarkdownParagraph)
     case fencedCodeBlock(MarkdownFencedCodeBlock)
+    case list(MarkdownList)
     case blank(MarkdownBlankLines)
     case unknown(MarkdownUnknownLines)
 }
@@ -21,6 +22,8 @@ public extension MarkdownNode {
         case .paragraph(let node):
             return node.fullSpan
         case .fencedCodeBlock(let node):
+            return node.fullSpan
+        case .list(let node):
             return node.fullSpan
         case .blank(let node):
             return node.fullSpan

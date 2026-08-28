@@ -26,6 +26,10 @@ struct MarkdownBlockParser {
                 nodes.append(.fencedCodeBlock(Self.parseFencedCodeBlock(line, opening, &reader)))
                 continue
             }
+            if let marker = Self.topLevelListMarker(line) {
+                nodes.append(.list(Self.parseList(line, marker, &reader)))
+                continue
+            }
             if Self.isOutOfScopeBlockStarter(line) == true {
                 reader.advance()
                 nodes.append(.unknown(MarkdownUnknownLines(text: String(line.text), span: line.span, fullSpan: line.fullSpan)))
@@ -65,6 +69,7 @@ struct MarkdownBlockParser {
             line.isBlank == false,
             Self.parseHeading(line) == nil,
             Self.fencedCodeBlockOpening(line) == nil,
+            Self.topLevelListMarker(line) == nil,
             Self.isOutOfScopeBlockStarter(line) == false
         {
             lines.append(line)
@@ -286,17 +291,16 @@ struct MarkdownBlockParser {
         switch first {
         case ">", "<":
             return true
-        case "+":
-            return content.dropFirst().first == " "
-        case "-", "*":
-            if content.dropFirst().first == " " {
-                return true
-            }
-            return Self.isBreakOrUnderlineLine(content)
-        case "_", "=":
+        case "-", "*", "_", "=":
+            // The list-marker-shaped half of "-"/"*" is handled earlier in
+            // the dispatch chain by `topLevelListMarker`, which always runs
+            // first — by the time this function is reached, a marker
+            // immediately followed by a space has already been claimed, so
+            // only the thematic-break/setext-underline shape is left to
+            // check here.
             return Self.isBreakOrUnderlineLine(content)
         default:
-            return first.isNumber == true && Self.isOrderedListMarker(content) == true
+            return false
         }
     }
 
@@ -310,18 +314,247 @@ struct MarkdownBlockParser {
         return trimmed.allSatisfy { $0 == first }
     }
 
-    private static func isOrderedListMarker(_ content: Substring) -> Bool {
-        var index = content.startIndex
-        while index < content.endIndex, content[index].isNumber == true {
-            index = content.index(after: index)
+    // MARK: - Lists
+
+    /// One physical line's list-marker shape, if any: the family (marker
+    /// character for unordered, delimiter character *and the item's own
+    /// written number* for ordered), the marker's own span, and the column
+    /// item content starts at. No indentation cap — used internally by
+    /// `parseListItem` for nested markers, which sit well past any
+    /// top-level threshold. See `OrgBlockParser.ListMarkerMatch` for why the
+    /// ordered number lives on the case itself rather than a separate
+    /// `Int?` field.
+    private struct ListMarkerMatch {
+        enum Family {
+            case unordered(Character)
+            case ordered(delimiter: Character, number: Int)
         }
-        guard index > content.startIndex, index < content.endIndex else {
+        let family: Family
+        let markerSpan: SourceSpan
+        let contentIndent: Int
+    }
+
+    /// Same rule as `OrgBlockParser.sameListFamily`: same character/delimiter
+    /// continues the list regardless of an ordered item's own number.
+    private static func sameListFamily(_ a: ListMarkerMatch.Family, _ b: ListMarkerMatch.Family) -> Bool {
+        switch (a, b) {
+        case (.unordered(let ac), .unordered(let bc)):
+            return ac == bc
+        case (.ordered(let ad, _), .ordered(let bd, _)):
+            return ad == bd
+        default:
             return false
         }
-        guard content[index] == "." || content[index] == ")" else {
-            return false
+    }
+
+    /// No indentation cap — for recognizing a marker already known to be
+    /// inside a list (nested items, siblings, family-change checks). A
+    /// marker with no space immediately following it is never a match,
+    /// which is what keeps this from colliding with a thematic break
+    /// (`---`, `***`): those have no space after the first character.
+    private static func rawListMarker(_ line: SourceLine) -> ListMarkerMatch? {
+        var scanner = SourceScanner(line.text, startingAt: line.span.start)
+        scanner.advance(while: { $0 == " " })
+        let markerStart = scanner.location
+
+        if let character = scanner.current, character == "-" || character == "+" || character == "*" {
+            scanner.advance()
+            let markerSpan = scanner.span(from: markerStart)
+            guard scanner.current == " " else {
+                return nil
+            }
+            scanner.advance(while: { $0 == " " })
+            return ListMarkerMatch(family: .unordered(character), markerSpan: markerSpan, contentIndent: scanner.location.column - 1)
         }
-        let afterMarker = content.index(after: index)
-        return afterMarker < content.endIndex && content[afterMarker] == " "
+
+        guard let first = scanner.current, first.isNumber == true else {
+            return nil
+        }
+        let digits = scanner.advance(while: { $0.isNumber == true })
+        guard let delimiter = scanner.current, delimiter == "." || delimiter == ")" else {
+            return nil
+        }
+        scanner.advance()
+        let markerSpan = scanner.span(from: markerStart)
+        guard scanner.current == " " else {
+            return nil
+        }
+        scanner.advance(while: { $0 == " " })
+        guard let number = Int(digits) else {
+            return nil
+        }
+        return ListMarkerMatch(family: .ordered(delimiter: delimiter, number: number), markerSpan: markerSpan, contentIndent: scanner.location.column - 1)
+    }
+
+    /// For deciding whether a *fresh* list starts — mirrors
+    /// `fencedCodeBlockOpening`'s own `<= 3` cap, which exists for the same
+    /// reason: 4+ leading spaces is Markdown's indented-code-block rule.
+    /// Reusing the uncapped `rawListMarker` here would let a fresh
+    /// (non-nested) list start under what should be an indented code block.
+    private static func topLevelListMarker(_ line: SourceLine) -> ListMarkerMatch? {
+        guard line.leadingSpaceCount <= 3 else {
+            return nil
+        }
+        return Self.rawListMarker(line)
+    }
+
+    /// A content-bearing fragment feeding an item's paragraph accumulator —
+    /// either the marker line's own trailing suffix, or a whole
+    /// continuation line, joined the same raw, unstripped way
+    /// `consumeParagraph` joins wrapped lines. See `OrgBlockParser`'s
+    /// identical fragment type for why stripping indentation before joining
+    /// would corrupt inline spans.
+    private struct ContentFragment {
+        let text: Substring
+        let terminator: Substring
+        let span: SourceSpan
+        let fullSpanEnd: SourceLocation
+    }
+
+    private static func joinFragments(_ fragments: [ContentFragment]) -> (text: String, span: SourceSpan, fullSpan: SourceSpan) {
+        var text = ""
+        for (index, fragment) in fragments.enumerated() {
+            text += fragment.text
+            if index < fragments.count - 1 {
+                text += fragment.terminator
+            }
+        }
+        let first = fragments[0]
+        let last = fragments[fragments.count - 1]
+        let span = SourceSpan(start: first.span.start, end: last.span.end)
+        let fullSpan = SourceSpan(start: first.span.start, end: last.fullSpanEnd)
+        return (text, span, fullSpan)
+    }
+
+    /// `firstLine`/`firstMarker` are the caller's already-peeked,
+    /// already-confirmed-list-starting line and its marker; this function
+    /// advances the reader past every item in the list.
+    private static func parseList(_ firstLine: SourceLine, _ firstMarker: ListMarkerMatch, _ reader: inout LineReader) -> MarkdownList {
+        let listIndent = firstLine.leadingSpaceCount
+        var items: [MarkdownListItem] = []
+        var currentLine = firstLine
+        var currentMarker = firstMarker
+
+        while true {
+            items.append(Self.parseListItem(currentLine, currentMarker, &reader))
+            guard let nextLine = reader.peek(),
+                nextLine.leadingSpaceCount == listIndent,
+                let nextMarker = Self.rawListMarker(nextLine),
+                Self.sameListFamily(nextMarker.family, firstMarker.family) == true
+            else {
+                break
+            }
+            currentLine = nextLine
+            currentMarker = nextMarker
+        }
+
+        let lastConsumedLine = reader.lines[reader.position - 1]
+        let kind: MarkdownListKind
+        switch firstMarker.family {
+        case .unordered(let marker):
+            kind = .unordered(marker: marker)
+        case .ordered(let delimiter, let number):
+            kind = .ordered(delimiter: delimiter, start: number)
+        }
+        return MarkdownList(
+            kind: kind,
+            items: items,
+            span: SourceSpan(start: firstLine.span.start, end: lastConsumedLine.span.end),
+            fullSpan: SourceSpan(start: firstLine.fullSpan.start, end: lastConsumedLine.fullSpan.end)
+        )
+    }
+
+    /// `markerLine`/`marker` are the caller's already-peeked,
+    /// already-confirmed-item-starting line and its marker; this function
+    /// advances the reader past everything belonging to this one item —
+    /// wrapped paragraph text and any nested sublists — stopping at
+    /// (without consuming) whatever line ends it. Never calls
+    /// `isOutOfScopeBlockStarter` — that function's indentation shortcuts
+    /// are calibrated for top-level dispatch, not for classifying a line
+    /// already known to be inside a list item.
+    private static func parseListItem(_ markerLine: SourceLine, _ marker: ListMarkerMatch, _ reader: inout LineReader) -> MarkdownListItem {
+        let itemIndent = markerLine.leadingSpaceCount
+        let contentIndent = marker.contentIndent
+        reader.advance()
+
+        var blocks: [MarkdownNode] = []
+        var contentScanner = SourceScanner(markerLine.text, startingAt: markerLine.span.start)
+        for _ in 0..<contentIndent {
+            contentScanner.advance()
+        }
+        var fragments: [ContentFragment] = [
+            ContentFragment(
+                text: markerLine.text[contentScanner.index...],
+                terminator: markerLine.terminator,
+                span: SourceSpan(start: contentScanner.location, end: markerLine.span.end),
+                fullSpanEnd: markerLine.fullSpan.end
+            )
+        ]
+
+        func flushParagraph() {
+            guard fragments.isEmpty == false else {
+                return
+            }
+            let (text, span, fullSpan) = Self.joinFragments(fragments)
+            if text.isEmpty == false {
+                let inlines = MarkdownInlineParser.parse(Substring(text), startingAt: span.start)
+                blocks.append(.paragraph(MarkdownParagraph(inlines: inlines, span: span, fullSpan: fullSpan)))
+            }
+            fragments = []
+        }
+
+        loop: while true {
+            guard let line = reader.peek() else {
+                break loop
+            }
+
+            if line.isBlank == true {
+                let checkpoint = reader.position
+                let blank = Self.consumeBlank(line, &reader)
+                guard let afterRun = reader.peek() else {
+                    reader.seek(to: checkpoint)
+                    break loop
+                }
+                let afterMarker = Self.rawListMarker(afterRun)
+                let absorbBySameFamily = afterRun.leadingSpaceCount == itemIndent
+                    && afterMarker.map { Self.sameListFamily($0.family, marker.family) } == true
+                let absorbByIndent = afterRun.leadingSpaceCount >= contentIndent
+                guard absorbByIndent == true || absorbBySameFamily == true else {
+                    reader.seek(to: checkpoint)
+                    break loop
+                }
+                flushParagraph()
+                blocks.append(.blank(blank))
+                continue loop
+            }
+
+            if let candidate = Self.rawListMarker(line) {
+                if line.leadingSpaceCount >= contentIndent {
+                    flushParagraph()
+                    let nested = Self.parseList(line, candidate, &reader)
+                    blocks.append(.list(nested))
+                    continue loop
+                }
+                break loop
+            }
+
+            guard line.leadingSpaceCount >= contentIndent else {
+                break loop
+            }
+            fragments.append(ContentFragment(text: line.text, terminator: line.terminator, span: line.span, fullSpanEnd: line.fullSpan.end))
+            reader.advance()
+        }
+
+        flushParagraph()
+        let lastConsumedLine = reader.lines[reader.position - 1]
+
+        return MarkdownListItem(
+            markerSpan: marker.markerSpan,
+            indent: itemIndent,
+            contentIndent: contentIndent,
+            blocks: blocks,
+            span: SourceSpan(start: markerLine.span.start, end: lastConsumedLine.span.end),
+            fullSpan: SourceSpan(start: markerLine.fullSpan.start, end: lastConsumedLine.fullSpan.end)
+        )
     }
 }

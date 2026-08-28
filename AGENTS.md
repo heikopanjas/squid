@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-08-28 (v0.3.0)
+**Last updated:** 2026-08-28 (v0.4.0)
 
 <!-- {preamble} -->
 
@@ -120,10 +120,33 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   `*bold*`/`/italic/`/`_underline_`/`+strikethrough+`; Markdown `*em*`/`_em_`/`**strong**`/
   `__strong__`) and inline code (org `~code~`/`=verbatim=`; Markdown `` `code` ``), each
   recursively so emphasis can nest and contain links, while org's `~`/`=` and Markdown's
-  code spans stay non-recursive and byte-exact. `Normalizer` maps both syntax trees into
-  the shared `Document`, including these new inline cases. Not yet implemented: property
-  drawers, metadata keywords/front matter, images, tables, lists. See
+  code spans stay non-recursive and byte-exact. As of v0.4.0, both block parsers also
+  handle lists — unordered (org `-`/`+`/indented `*`; Markdown `-`/`+`/`*`) and ordered
+  (`\d+[.)]`, both formats) — recursively, so an item can nest sublists and its content can
+  wrap across continuation lines, the same way emphasis nests. `Normalizer` maps both
+  syntax trees into the shared `Document`, including these new list and inline cases. Not
+  yet implemented: property drawers, metadata keywords/front matter, images, tables. See
   `Docs/redbook_software_design.md` for the full target scope
+- **List parsing invariants** (both `OrgBlockParser` and `MarkdownBlockParser`'s
+  `parseList`/`parseListItem`): a marker character/delimiter change always ends the current
+  list and starts a new one, but an ordered item's own written number never does — `1.`
+  then `1.` and `5.` then `6.` both continue one list, so family comparison
+  (`sameListFamily`) deliberately ignores the number even though it's carried on the same
+  enum case (see the `ListMarkerMatch.Family` doc comment for why the number lives there
+  and not in a sibling `Int?` field — the latter shape left an unreachable `?? 1` fallback
+  under the coverage gate). An item's own paragraph text is built the same *raw, unstripped*
+  way `consumeParagraph` already joins wrapped lines — never by stripping each continuation
+  line's leading `contentIndent` before joining, which would reintroduce exactly the gaps
+  that make "seed once, advance sequentially" invalid for the inline parser and silently
+  misalign every inline span past an item's first physical line. A run of consecutive blank
+  lines between items is looked ahead and decided on *atomically* (absorb the whole run or
+  none of it) — deciding one blank line at a time fragments a single loose list into several.
+  Markdown additionally needs two list-marker entry points, not one: an uncapped one for
+  classifying a line already known to be inside a list item (nested markers sit past any
+  top-level threshold), and a `<= 3`-leading-space-capped one (mirroring
+  `fencedCodeBlockOpening`'s own cap) for deciding whether a *fresh* top-level list starts —
+  reusing the capped version internally would silently break deep nesting and misroute
+  continuation text into the unrelated `>= 4`-spaces-means-indented-code rule
 - **Markdown emphasis matching is simplified, not CommonMark-spec-complete:** no full
   left/right-flanking delimiter-run algorithm or rule-of-three constraint — see
   `MarkdownInlineParser`'s doc comment for exactly what's covered. A run of 3 asterisks/
@@ -162,10 +185,10 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   is a real bug: `"\r\n"` is a single Swift `Character`, so Character-level substring search
   never matches a bare `"\r"` against it — use `text.utf8.contains(0x0D)` instead
 - **`Sources/` and `Tests/` both follow the `swift-coding-conventions` skill's one-primary-type-
-  per-file rule** (`Sources/` 82 files as of v0.3.0, up from 75 — the new emphasis/literal/
-  code-span types and their marker enums, one per file; `Tests/` 30, up from 28 — the two new
-  inline round-trip property suites). Load that skill before writing, reviewing, or
-  refactoring any Swift code in this repo, per Swift Coding Standards below
+  per-file rule** (`Sources/` 88 files as of v0.4.0, up from 82 — the new list/list-item/
+  list-kind types for each format, one per file; `Tests/` 32, up from 30 — the two new list
+  round-trip property suites). Load that skill before writing, reviewing, or refactoring any
+  Swift code in this repo, per Swift Coding Standards below
 - **Swift Testing conventions** (from the `swift-testing-pro` skill, loaded alongside
   `swift-coding-conventions` for `Tests/` work): don't add `@Suite` to a test struct unless it
   needs a name or traits — any type containing `@Test` methods is automatically a suite; never
@@ -194,7 +217,7 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   result to a local `let` first, then `#expect` the local
 - Run with `swift test`
 - **Coverage goal: 100% line and region coverage across every `Sources/` target — achieved as
-  of v0.2.0** and held through v0.3.0 (82 source files, 750 regions, 2011 lines, 346 tests),
+  of v0.2.0** and held through v0.4.0 (88 source files, 894 regions, 2488 lines, 396 tests),
   tracked with `Scripts/coverage.sh` (wraps `swift test --enable-code-coverage` +
   `xcrun llvm-cov report`).
   Region coverage is the stricter of the two metrics and the one to watch — a line with an

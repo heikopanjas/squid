@@ -71,14 +71,14 @@ struct MarkdownNormalizationTests {
 
     @Test
     func unknownLineNormalizesToRawBlockWithNoDiagnostic() throws {
-        let result = try self.normalize("- a list item")
+        let result = try self.normalize("> a quote")
         #expect(result.diagnostics.isEmpty == true)
         guard case .raw(let raw) = result.document.blocks[0] else {
             Issue.record("expected .raw")
             return
         }
         #expect(raw.format == .markdown)
-        #expect(raw.text == "- a list item")
+        #expect(raw.text == "> a quote")
     }
 
     @Test
@@ -175,6 +175,46 @@ struct MarkdownNormalizationTests {
             return
         }
         #expect(paragraph.inlines == [.code("code")])
+    }
+
+    @Test
+    func orderedListCapturesStartNumber() throws {
+        let result = try self.normalize("5. five\n6. six")
+        guard case .list(let list) = result.document.blocks[0] else {
+            Issue.record("expected .list")
+            return
+        }
+        #expect(list.kind == .ordered(start: 5))
+        #expect(list.items.count == 2)
+    }
+
+    @Test
+    func nestedListNormalizesToNestedListBlock() throws {
+        let result = try self.normalize("- one\n  - nested\n- two")
+        guard case .list(let list) = result.document.blocks[0] else {
+            Issue.record("expected .list")
+            return
+        }
+        #expect(list.items.count == 2)
+        let firstItem = list.items[0]
+        #expect(firstItem.blocks.count == 2)
+        guard case .list(let nested) = firstItem.blocks[1] else {
+            Issue.record("expected nested .list")
+            return
+        }
+        #expect(nested.kind == .unordered)
+        #expect(nested.items.count == 1)
+    }
+
+    @Test
+    func looseListBlankLineBetweenItemsIsDropped() throws {
+        let result = try self.normalize("- one\n\n- two")
+        guard case .list(let list) = result.document.blocks[0] else {
+            Issue.record("expected .list")
+            return
+        }
+        #expect(list.items.count == 2)
+        #expect(list.items[0].blocks.count == 1)
     }
 
     @Test

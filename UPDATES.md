@@ -4,6 +4,80 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-08-28 (v0.4.0, nested/multi-line list parsing for org and Markdown)
+
+- implemented list parsing in both `OrgBlockParser` and `MarkdownBlockParser` — unordered
+  (org `-`/`+`/indented `*`; Markdown `-`/`+`/`*`) and ordered (`\d+[.)]`, both formats) —
+  closing the last Phase 2 gap called out in `AGENTS.md`'s "not yet implemented" list. Lists
+  were previously routed one line at a time to the lossless `.unknown`/`RawBlock` fallback;
+  `Block.list(ListBlock)`/`ListBlock`/`ListItem` already existed in `RedBookCore` unproduced,
+  so this was again a parser gap, not a model gap for the container types
+- user chose the full scope on all three open design questions rather than the minimal
+  default: nested sublists (not flat-only), multi-line item content via continuation lines
+  (not single-line-only), and capturing each ordered list's real start number in the
+  semantic model (not dropping it) — making this the largest single feature added to the
+  parsers so far, a genuine recursive-descent, indentation-sensitive block consumer shared
+  in shape (though not in code) by both formats
+- `Sources/RedBookCore/ListKind.swift`: `case ordered` gained an associated `start: Int`
+  (breaking any bare `.ordered` reference — the only one was
+  `Tests/RedBookCoreTests/BlockTests.swift`); `.unordered` stays bare
+  (`Sources/RedBookCore/ListKind.swift`)
+- design validated with the same adversarial review pattern used for the v0.3.0 emphasis
+  recursion before writing any code; the review caught three real bugs in the draft before
+  implementation: (1) a genuine data-corruption bug where stripping each continuation
+  line's leading indentation before joining and re-parsing would have silently misaligned
+  every inline span (link/emphasis/code) past a wrapped list item's first physical line —
+  the fix is that item paragraph text is built the same raw, unstripped way
+  `consumeParagraph` already joins wrapped lines; (2) a reachable infinite-loop gap where a
+  non-marker line at exactly an item's own indent matched neither of two enumerated
+  catch-all sub-conditions — fixed by making the catch-all unconditional; (3) a
+  list-fragmentation bug where two consecutive blank lines between siblings would have
+  split one loose list into two, since blank-line lookahead only peeked one line past a
+  single blank rather than the whole run — fixed by looking past the entire blank run and
+  deciding absorb-or-not atomically, consuming all of it in one shot on a match (reusing the
+  existing single-blank-run consumer via a checkpoint/rollback pattern) or none of it
+- found and fixed a second unreachable-dead-code trap during implementation, same shape as
+  the emphasis session's `OrgEmphasisMarker` "already open" guard: a `ListMarkerMatch` shape
+  with `family: Family` and a sibling `number: Int?` field left a `firstMarker.number ?? 1`
+  fallback in `parseList` that could never execute (an ordered family always carries a real
+  number by construction). Fixed by moving the number onto `Family.ordered`'s own associated
+  value instead of a separate optional field, making "ordered but no number" unrepresentable
+  rather than defended against — then had to add a dedicated `sameListFamily` helper, since
+  `Family`'s now-correct `Equatable` synthesis would otherwise treat two ordered items with
+  different written numbers (e.g. "5." then "6.") as different list families and wrongly end
+  the list after one item
+- Markdown needed one structural addition beyond org's shape: two list-marker entry points,
+  not one — an uncapped `rawListMarker` for classifying a line already known to be inside a
+  list item (nested markers sit well past any top-level threshold), and a
+  `<= 3`-leading-space-capped `topLevelListMarker` (mirroring `fencedCodeBlockOpening`'s own
+  cap) for deciding whether a fresh top-level list starts. Reusing the capped version inside
+  the recursive item consumer would have silently capped nesting depth and misrouted deep
+  continuation text into Markdown's unrelated `>= 4`-spaces-means-indented-code rule; org has
+  no such cap at either level, matching its own convention of allowing indented top-level
+  lists
+- `isOutOfScopeBlockStarter`'s list-marker-recognizing switch arms are removed from both
+  parsers (org's `-`/`+`/indented-`*` arms and the ordered `default` arm; Markdown's
+  list-detecting half of `-`/`*`/`+`, keeping `isBreakOrUnderlineLine` for thematic
+  breaks/setext underlines) — list detection now runs earlier in the dispatch chain in both
+  `parse()` and `consumeParagraph()`'s stop-condition, making those arms unreachable; left in
+  place they would have been exactly the kind of dead code `AGENTS.md`'s coverage-gate
+  guidance warns against
+- added two new block-level round-trip property suites (`OrgListRoundTripTests`,
+  `MarkdownListRoundTripTests`) with a validated fixture set covering every classification
+  branch directly (siblings, nesting, family changes at both the sibling and nested level,
+  loose lists, multi-blank-line runs, over-indented nesting, the Markdown indentation-cap
+  boundary, and a 3-level-deep nesting fixture proving the raw/capped detector split) —
+  these are what catch a lost or duplicated character in the new consumers' span
+  bookkeeping, the same role the v0.3.0 inline round-trip suites play for inline parsing
+- verified: `swift test` (396 tests, up from 346) and `Scripts/coverage.sh` both green,
+  100% line and region coverage held across all `Sources/` targets (894 regions, 2488
+  lines, up from 750/2011)
+- bump `VERSION` 0.3.0 to 0.4.0 (MINOR): new parser behavior plus new public API surface
+  (`ListKind.ordered(start:)`, new `OrgList`/`OrgListItem`/`OrgListKind`/`MarkdownList`/
+  `MarkdownListItem`/`MarkdownListKind` type families) with no removal of existing public
+  API, matching the semantic-versioning skill's MINOR criteria and the project's own v0.3.0
+  precedent for treating an enum-case-shape change as MINOR rather than MAJOR at 0.x
+
 ### 2026-08-28 (v0.3.0, emphasis/strong/inline-code parsing for org and Markdown)
 
 - implemented emphasis, strong emphasis, and inline code spans in both `OrgInlineParser`

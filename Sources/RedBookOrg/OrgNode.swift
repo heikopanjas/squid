@@ -9,6 +9,7 @@ public enum OrgNode: Sendable, Equatable {
     case heading(OrgHeading)
     case paragraph(OrgParagraph)
     case sourceBlock(OrgSourceBlock)
+    case list(OrgList)
     case blank(OrgBlankLines)
     case unknown(OrgUnknownLines)
 }
@@ -21,6 +22,8 @@ public extension OrgNode {
         case .paragraph(let node):
             return node.fullSpan
         case .sourceBlock(let node):
+            return node.fullSpan
+        case .list(let node):
             return node.fullSpan
         case .blank(let node):
             return node.fullSpan

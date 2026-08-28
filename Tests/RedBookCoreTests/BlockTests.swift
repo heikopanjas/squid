@@ -60,7 +60,8 @@ struct BlockTests {
         let list = ListBlock(kind: .unordered, items: [item])
         #expect(list.kind == .unordered)
         #expect(list.items == [item])
-        #expect(ListKind.ordered != ListKind.unordered)
+        #expect(ListKind.ordered(start: 1) != ListKind.unordered)
+        #expect(ListKind.ordered(start: 1) != ListKind.ordered(start: 2))
 
         let table = Table(rows: [["a", "b"]])
         #expect(table.rows == [["a", "b"]])
