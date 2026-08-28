@@ -1,0 +1,31 @@
+import RedBookCore
+
+/// A block-level node in the loss-preserving Markdown syntax tree.
+///
+/// Mirrors `OrgNode`'s shape (blank/unknown trivia keep the tree lossless,
+/// spans tile the source) without sharing a base type with it — the two
+/// formats diverge too much for that to stay clean as scope grows.
+public enum MarkdownNode: Sendable, Equatable {
+    case heading(MarkdownHeading)
+    case paragraph(MarkdownParagraph)
+    case fencedCodeBlock(MarkdownFencedCodeBlock)
+    case blank(MarkdownBlankLines)
+    case unknown(MarkdownUnknownLines)
+}
+
+public extension MarkdownNode {
+    var fullSpan: SourceSpan {
+        switch self {
+        case .heading(let node):
+            return node.fullSpan
+        case .paragraph(let node):
+            return node.fullSpan
+        case .fencedCodeBlock(let node):
+            return node.fullSpan
+        case .blank(let node):
+            return node.fullSpan
+        case .unknown(let node):
+            return node.fullSpan
+        }
+    }
+}

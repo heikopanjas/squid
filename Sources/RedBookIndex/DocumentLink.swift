@@ -1,4 +1,3 @@
-import Foundation
 import RedBookCore
 
 /// A structural link discovered in a document.
@@ -14,12 +13,4 @@ public struct DocumentLink: Sendable, Equatable {
         self.label = label
         self.span = span
     }
-}
-
-/// A normalized link destination.
-public enum LinkTarget: Sendable, Equatable {
-    case document(DocumentID)
-    case path(String)
-    case url(URL)
-    case unresolved(String)
 }

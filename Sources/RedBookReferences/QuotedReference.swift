@@ -19,20 +19,3 @@ public struct QuotedReference: Sendable, Equatable {
         self.span = span
     }
 }
-
-/// Rendering choices for quoted inclusions.
-public enum QuoteDisplayMode: Sendable, Equatable {
-    case inline
-    case blockQuote
-    case excerpt(maxLength: Int?)
-    case full
-}
-
-/// Citation rendering information for quoted inclusions.
-public struct CitationStyle: Sendable, Equatable {
-    public var label: String?
-
-    public init(label: String? = nil) {
-        self.label = label
-    }
-}

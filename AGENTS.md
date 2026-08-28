@@ -26,8 +26,10 @@ referenceable/quotable fragments. See `Docs/redbook_software_design.md` for the 
 - **Language:** Swift 6 (`swiftLanguageModes: [.v6]`)
 - **Platform:** macOS 14+
 - **Package Manager:** Swift Package Manager (`Package.swift`)
-- **Testing:** XCTest (`Tests/RedBookCoreTests`)
-- **Version Control:** none yet — this directory is not currently a git repository
+- **Version:** tracked in `VERSION` at the repo root (see Semantic Versioning below)
+- **Testing:** swift-testing, one test target per source target (8 of each as of v0.2.0) — see
+  Testing below
+- **Version Control:** Git (initialized 2026-08-28)
 - **License:** not yet specified
 
 ## Session Protocol
@@ -109,9 +111,38 @@ When initializing a session or analyzing the workspace, refer to instruction fil
   parsers (`RedBookOrg`, `RedBookMarkdown`) depend only on `RedBookCore`; `RedBookNormalize`
   depends on both parsers plus `RedBookCore`; `RedBookStyle`/`RedBookIndex` depend only on
   `RedBookCore`; `RedBookReferences` depends on `RedBookIndex`; `RedBookEditor` sits on top
-- Implement org-mode and Markdown incrementally per the phased scope in
-  `Docs/redbook_software_design.md` (headings/paragraphs/lists/code/links/property-drawers first;
-  tables/timestamps/macros/LaTeX/Babel later) rather than full-format support up front
+- Implement org-mode and Markdown incrementally rather than full-format support up front.
+  As of v0.2.0 (Phase 2), both `OrgParser`/`MarkdownParser` handle headings, paragraphs,
+  inline links, and code blocks (`#+BEGIN_SRC`/fenced), plus a table-driven recognizer that
+  routes lists, tables, block quotes, drawers, thematic breaks, and other unimplemented
+  constructs to a lossless `.unknown`/`RawBlock` fallback rather than misreading them as
+  paragraph text. `Normalizer` maps both syntax trees into the shared `Document`. Not yet
+  implemented: property drawers, metadata keywords/front matter, emphasis/strong, images,
+  tables, lists, inline code spans (a known limitation — see `MarkdownInlineParser`'s doc
+  comment). See `Docs/redbook_software_design.md` for the full target scope
+- **Scanning primitives live in `RedBookCore` at `package` access** (`SourceScanner`,
+  `SourceLine`, `LineReader`), not `public` — they're shared parser plumbing, not shipped
+  API. Widen to `public` only if an external consumer genuinely needs them; that direction is
+  source-compatible, narrowing later is not
+- **Seed, don't offset:** inline parsers (`OrgInlineParser`, `MarkdownInlineParser`) construct
+  their scanner with `SourceScanner(regionText, startingAt: regionAbsoluteStart)` and only ever
+  increment. Never build a `SourceLocation` by adding to another's `utf8Offset` — that's the
+  one pattern change here from Phase 1
+- CRLF/CR line endings are normalized to `\n` in `Document` (prose and code text) by
+  `Normalizer`; the syntax tree stays byte-exact. Checking for `\r` with `text.contains("\r")`
+  is a real bug: `"\r\n"` is a single Swift `Character`, so Character-level substring search
+  never matches a bare `"\r"` against it — use `text.utf8.contains(0x0D)` instead
+- **`Sources/` and `Tests/` both follow the `swift-coding-conventions` skill's one-primary-type-
+  per-file rule** (`Sources/` 58 files as of v0.2.1, up from 33; `Tests/` 28, up from 23 — e.g.
+  `Block.swift`'s enum and its nine payload structs each moved to their own file). Load that
+  skill before writing, reviewing, or refactoring any Swift code in this repo, per Swift Coding
+  Standards below
+- **Swift Testing conventions** (from the `swift-testing-pro` skill, loaded alongside
+  `swift-coding-conventions` for `Tests/` work): don't add `@Suite` to a test struct unless it
+  needs a name or traits — any type containing `@Test` methods is automatically a suite; never
+  negate a boolean inside `#expect`/`#require` (`#expect(!x)` breaks the macro's failure-message
+  expansion — use `#expect(x == false)`); replace force-unwraps and `try!` in tests with
+  `try #require(...)`, marking the test `throws`
 
 ### Security & Safety
 
@@ -123,11 +154,24 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 ### Testing
 
-- Unit tests: `Tests/<TargetName>Tests/`, one `XCTestCase` file per source area (e.g.
-  `Tests/RedBookCoreTests/DocumentTests.swift`), using `@testable import`
-- Testing framework: XCTest
+- Unit tests: `Tests/<TargetName>Tests/`, one test target per source target — `RedBookCoreTests`,
+  `RedBookOrgTests`, `RedBookMarkdownTests`, `RedBookNormalizeTests`, `RedBookStyleTests`,
+  `RedBookIndexTests`, `RedBookReferencesTests`, `RedBookEditorTests` — each declared in
+  `Package.swift` and mirroring its source target's dependencies
+- Testing framework: **swift-testing** (`@Test`/`#expect`, parameterized with `@Test(arguments:)`)
+  for all new tests, going forward. The original two cases in `Tests/RedBookCoreTests/DocumentTests.swift`
+  are XCTest and are left as-is; both frameworks coexist in the same package with no extra dependency
+- `#expect(...)` cannot directly wrap a call to a `mutating` method on a `var` — assign the
+  result to a local `let` first, then `#expect` the local
 - Run with `swift test`
-- No integration tests or coverage requirements defined yet
+- **Coverage goal: 100% line and region coverage across every `Sources/` target — achieved as
+  of v0.2.0** (58 source files, 573 regions, 1578 lines, 292 tests), tracked with
+  `Scripts/coverage.sh` (wraps `swift test --enable-code-coverage` + `xcrun llvm-cov report`).
+  Region coverage is the stricter of the two metrics and the one to watch — a line with an
+  uncovered branch still reports as a covered line. Unreachable defensive code should not be
+  covered by contrived tests; prefer making the impossible state unrepresentable, or leave the
+  branch visibly uncovered and justified in review. Keep the gate green: a new source target
+  needs its test target created in the same change, not deferred
 
 ### Documentation
 
@@ -140,7 +184,10 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 <!-- {languages} -->
 
+## Swift Coding Standards
 
+Load the `swift-coding-conventions` skill before writing, reviewing, or refactoring Swift code.
+Load the `swift-build-commands` skill when building or running the project.
 
 <!-- {integration} -->
 

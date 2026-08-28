@@ -26,22 +26,3 @@ public struct TextStyle: Sendable, Equatable {
         self.paragraphSpacingAfter = paragraphSpacingAfter
     }
 }
-
-/// Source-independent font weight values.
-public enum FontWeight: Sendable, Equatable {
-    case ultraLight
-    case thin
-    case light
-    case regular
-    case medium
-    case semibold
-    case bold
-    case heavy
-    case black
-}
-
-/// Line height expressed as either a multiplier or an absolute value.
-public enum LineHeight: Sendable, Equatable {
-    case multiple(Double)
-    case fixed(Double)
-}

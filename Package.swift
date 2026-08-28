@@ -55,6 +55,34 @@ let package = Package(
         .testTarget(
             name: "RedBookCoreTests",
             dependencies: ["RedBookCore"]
+        ),
+        .testTarget(
+            name: "RedBookOrgTests",
+            dependencies: ["RedBookOrg", "RedBookCore"]
+        ),
+        .testTarget(
+            name: "RedBookMarkdownTests",
+            dependencies: ["RedBookMarkdown", "RedBookCore"]
+        ),
+        .testTarget(
+            name: "RedBookNormalizeTests",
+            dependencies: ["RedBookNormalize", "RedBookOrg", "RedBookMarkdown", "RedBookCore"]
+        ),
+        .testTarget(
+            name: "RedBookStyleTests",
+            dependencies: ["RedBookStyle"]
+        ),
+        .testTarget(
+            name: "RedBookIndexTests",
+            dependencies: ["RedBookIndex", "RedBookCore"]
+        ),
+        .testTarget(
+            name: "RedBookReferencesTests",
+            dependencies: ["RedBookReferences", "RedBookIndex", "RedBookCore"]
+        ),
+        .testTarget(
+            name: "RedBookEditorTests",
+            dependencies: ["RedBookEditor", "RedBookCore", "RedBookStyle", "RedBookIndex", "RedBookReferences"]
         )
     ],
     swiftLanguageModes: [.v6]

@@ -1,10 +1,15 @@
 import RedBookCore
 
-/// A hand-written org-mode parser entry point.
+/// A hand-written org-mode parser producing a loss-preserving `OrgSyntaxTree`.
 public struct OrgParser: Parser, Sendable {
-    public init() {}
+    public var configuration: OrgParserConfiguration
+
+    public init(configuration: OrgParserConfiguration = .default) {
+        self.configuration = configuration
+    }
 
     public func parse(_ source: String) throws -> OrgSyntaxTree {
-        OrgSyntaxTree(source: source)
+        let nodes = OrgBlockParser(configuration: self.configuration).parse(source)
+        return OrgSyntaxTree(source: source, nodes: nodes)
     }
 }

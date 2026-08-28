@@ -4,6 +4,245 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-08-28 (v0.2.1, full swift-coding-conventions + swift-testing-pro retrofit of Tests/)
+
+- bump `VERSION` 0.2.0 to 0.2.1 (PATCH): this retrofit and the preceding `Sources/` retrofit are
+  both pure internal refactoring — same types, same signatures, same behavior (all 292 tests
+  pass unchanged) — with no public API change, matching the semantic-versioning skill's PATCH
+  criteria. Neither retrofit had bumped the version at the time; correcting that gap here
+
+- applied the same full retrofit given to `Sources/` to `Tests/`, at explicit user request,
+  plus swift-testing-specific conventions from the `swift-testing-pro` skill (loaded for this
+  pass since it directly bears on `#expect`/`#require` usage)
+- split every multi-type test file into one file per `@Suite` — `Tests/` went from 23 files to
+  28 (`SourceLineTests`→`SourceLineTests`+`LineReaderTests`; `DocumentIndexTests`→
+  `DocumentIndexTests`+`DocumentLinkTests`; `StyleTests`→`TextStyleTests`+`BlockStyleTests`+
+  `StyleRuleTests`; `ReferencesTests`→`ReferenceTargetTests`+`QuotedReferenceTests`)
+- removed the redundant `@Suite` attribute from every test struct — per swift-testing-pro,
+  any type containing `@Test` methods is automatically a suite; `@Suite` is only needed to name
+  one or attach traits, neither of which applied here
+- replaced every force-unwrap (`URL(string:)!`, `link.labelSpan!`) and every `try!`
+  (`try! OrgParser().parse(...)`, `try! MarkdownParser().parse(...)`) with `try #require(...)`
+  / a `throws` helper plus plain `try`, marking the affected `@Test` functions `throws` —
+  the swift-testing-idiomatic replacement, not a manual guard, per swift-testing-pro's guidance
+  that `#require` is "cleaner than force-unwrapping in tests" and stops the test immediately on
+  a failed precondition rather than producing confusing secondary failures
+- fixed every bare-boolean `#expect(x)` to `#expect(x == true)`; swift-testing-pro additionally
+  confirms negated booleans (`#expect(!x)`) are not just a style violation but "defeats Swift
+  Testing's macro expansion," producing worse failure messages — a genuine correctness note
+  beyond the style rule
+- self./Self. qualification and explicit returns applied to private test helper methods
+  (e.g. `private func parse(...)` called as `self.parse(...)` throughout)
+- verified after each module: `swift test` (292 tests, same count as before — this pass changed
+  no test behavior, only style) and `Scripts/coverage.sh` green throughout, 100% line and region
+  coverage held; a final paren-balanced Python check (grep's naive regex produces false
+  positives on nested `#expect(...)` calls) confirmed zero remaining bare-boolean `#expect`
+  calls package-wide
+- rationale: completes the swift-coding-conventions retrofit started in the previous entry;
+  `Tests/` was explicitly deferred there pending this scope decision
+
+### 2026-08-28 (v0.2.0, restore AGENTS.md and UPDATES.md after skill-install reset)
+
+- installing the `swift-coding-conventions` skill triggered a broader re-init/merge that reset
+  AGENTS.md's marker-bounded sections (Mission Statement, Technology Stack, Development
+  Guidelines, Testing, "Last updated") back to the generic template placeholders, and reset
+  UPDATES.md to only its original 2025-10-05 entry, silently dropping all nine Phase 2 log
+  entries below — despite this file's own header stating content below the marker is never
+  overwritten by slopctl init/merge
+- restored both files: AGENTS.md's Phase 2 content re-added to the same marker sections,
+  keeping the new "Swift Coding Standards" section (referencing `swift-coding-conventions` and
+  `swift-build-commands`) exactly as the skill install added it; this log's Phase 2 entries
+  re-added below, newest-first, in their original order
+- rationale: an append-only log losing entries is a correctness bug regardless of cause; since
+  the user asked to restore "the Phase 2 documentation," and UPDATES.md is that documentation
+  in the most literal sense, restoring it was treated as in scope alongside AGENTS.md
+
+### 2026-08-28 (v0.2.0, full swift-coding-conventions retrofit of Sources/)
+
+- installed the `swift-coding-conventions` skill (user-initiated) and applied it to every file
+  in `Sources/` at the user's explicit request for a full retrofit rather than go-forward-only
+  or a partial pass
+- split every multi-type file into one file per top-level type — `Sources/` went from 33 files
+  to 58 (e.g. `Block.swift`'s enum and its nine payload structs, `Inline.swift`'s four types,
+  `OrgNode.swift`'s six types, `MarkdownNode.swift`'s six types); extension-only files
+  (`String+SourceText.swift`, `Normalizer+Org.swift`, `Normalizer+Markdown.swift`) were left
+  alone since they introduce no new top-level type and already matched the allowed
+  `TypeName+Feature.swift` pattern
+- renamed `OrgSyntax.swift` to `OrgSyntaxTree.swift` and `MarkdownSyntax.swift` to
+  `MarkdownSyntaxTree.swift` so filename matches type name
+- applied explicit `self.`/`Self.` qualification, explicit `return` (including single-expression
+  computed properties), explicit `-> Void` on Void-returning functions, and `== true`/`== false`/
+  `== nil`/`!= nil` in place of bare boolean conditions and `!` negation, throughout
+- eliminated all 6 force-unwraps (`reader.peek()!`, `fencedCodeBlockOpening(beginLine)!`,
+  `lines.first!`/`.last!`, `bodyLines.first!`/`.last!`) by restructuring block-parser dispatch
+  to pass the already-peeked line (and, for fenced code blocks, the already-computed
+  fence character/length) through as parameters instead of re-deriving and force-unwrapping
+  them inside the callee; the `bodyLines.first!`/`.last!` pair inside a ternary became an
+  `if let`/`else` binding
+- two provably-unreachable branches (found via 100% coverage tooling during Phase 2, not this
+  pass) stayed simplified rather than reverted, since they remain correct under the new style
+- verified after each module (Core, Org, Markdown, Normalize, Style/Index/References/Editor):
+  `swift build`, `swift test` (292 tests), and `Scripts/coverage.sh` all green throughout, no
+  regressions, coverage held at 100% line and region
+- `Tests/` was explicitly left out of this pass — same violations exist there, plus some test
+  files bundle multiple `@Suite` structs; deferred pending a scope decision
+- rationale: the user installed a project-wide Swift style skill and asked for a full retrofit
+  given the scale (~25 bare-boolean instances, 5 genuine force-unwrap violations, 15 files
+  bundling multiple top-level types) rather than applying it only to new code
+
+### 2026-08-28 (v0.2.0, phase 2 complete: housekeeping)
+
+- bump `VERSION` 0.1.0 to 0.2.0 (MINOR): Phase 2 added substantial new public API surface
+  across `RedBookCore`, `RedBookOrg`, `RedBookMarkdown`, and `RedBookNormalize` — real parsers,
+  a `NormalizationResult` type, additive `Heading`/`CodeBlock`/`Link` fields — while every
+  existing call site kept compiling unchanged, matching the semantic-versioning skill's MINOR
+  criteria (new functionality, backward compatible)
+- update AGENTS.md: Technology Stack now records the version manifest location, the git repo
+  init date, and the full swift-testing test-target list (all 8 now exist); Development
+  Guidelines records the actual implemented parser scope (headings/paragraphs/links/code
+  blocks, with an explicit table-driven fallback for everything else) instead of the broader
+  aspirational phase list from the design doc, plus the `package`-access scanning convention,
+  the seed-don't-offset span discipline, and the `text.contains("\r")` pitfall found in step 6;
+  Testing records the coverage numbers achieved and requires new source targets to land their
+  test target in the same change
+- rationale: closing out the approved Phase 2 (minimal parsers) implementation plan — this is
+  the last step; AGENTS.md now describes the real, current state of the parsing pipeline
+  rather than the pre-Phase-2 template scaffolding
+
+### 2026-08-28 (v0.1.0, phase 2 step 7: close pre-existing coverage gap)
+
+- add `RedBookStyleTests`, `RedBookIndexTests`, `RedBookReferencesTests`, `RedBookEditorTests`,
+  covering every initializer, default, and enum case in `RedBookStyle`, `RedBookIndex`,
+  `RedBookReferences`, and `RedBookEditor` — these four modules had no test target at all before
+  this phase and were silently at 0%, not just under-covered
+- rationale: step 7 of the approved Phase 2 plan; the 100% coverage goal set at the start of
+  the phase applies to the whole package, not just the modules Phase 2 touches, so the
+  pre-existing gap (visible in the very first coverage run of this phase, at 26.67%
+  region / 22.86% line) had to close before the phase could be called done
+- **every one of the 8 modules is now at 100% line and region coverage** — 33 source files,
+  574 regions, 1417 lines, 292 tests, zero gaps
+
+### 2026-08-28 (v0.1.0, phase 2 step 6: normalizer)
+
+- rewrite `Normalizer.normalize(org:)`/`(markdown:)` to actually map `OrgNode`/`MarkdownNode`
+  trees into `Document`/`Block`/`Inline` instead of unconditionally returning an empty
+  `Document()` — the parse -> syntax tree -> normalize -> `Document` pipeline is now real
+  end-to-end for both source formats
+- both methods now return a new `NormalizationResult { document, diagnostics }` instead of a
+  bare `Document`; nothing called the old signature yet, so this was a free change
+- normalization is total: `.unknown`/out-of-scope lines become `Block.raw` with no diagnostic
+  (one note per unsupported construct would be deafening on a real file); an unterminated
+  `#+BEGIN_SRC`/fenced-code block still produces a `CodeBlock` plus a warning diagnostic;
+  `.blank` trivia is dropped; `Document.metadata` stays empty (no metadata keywords in scope)
+- link normalization contracts: an empty label is left empty rather than synthesizing
+  `[.text(destination)]` (a presentation fallback belongs to the style layer, not the parser);
+  `Link.destination` resolves to a `URL` only when `URL(string:)` yields a non-nil `scheme`,
+  otherwise `rawDestination` carries the raw text and `destination` stays `nil`
+- add `String.strippingLeadingSpaces`-based CRLF/CR normalization to `\n` for both prose and
+  code text in the semantic model (the syntax tree stays byte-exact; only `Document` normalizes)
+- **bug found via the coverage-driven CRLF test**: `text.contains("\r")` silently returns false
+  when the CR only appears merged into a `"\r\n"` grapheme cluster (same Character-vs-byte
+  distinction verified in step 0), so the fast-path guard skipped line-ending normalization
+  entirely on real CRLF input; fixed by checking `text.utf8.contains(0x0D)` instead
+  — a genuine parser-adjacent bug that only surfaced once real content flowed all the way
+  through to `Document`, which is exactly why an end-to-end vertical slice was chosen for
+  this phase over separating the syntax-tree and normalization work
+- add `RedBookNormalizeTests`, including a `CrossFormatEquivalenceTests` suite asserting that
+  equivalent org and Markdown fixtures normalize to equal `Document`s once spans are stripped
+  — the architecture's thesis statement, not just another test
+- package now at 1359 lines / 562 regions, 258 tests, still 100% line and region coverage
+- rationale: step 6 of the approved Phase 2 plan and the payoff step — a real document can now
+  be produced from either source format; only the pre-existing coverage gap in
+  RedBookStyle/RedBookIndex/RedBookReferences/RedBookEditor (step 7) and housekeeping
+  (step 8) remain
+
+### 2026-08-28 (v0.1.0, phase 2 steps 4-5: markdown block and inline parser)
+
+- add `MarkdownNode` and its payload types (`MarkdownHeading`, `MarkdownParagraph`,
+  `MarkdownFencedCodeBlock`, `MarkdownBlankLines`, `MarkdownUnknownLines`) plus
+  `MarkdownInline`/`MarkdownText`/`MarkdownLink`, mirroring `OrgNode`'s shape without sharing a
+  base type with it (the two formats diverge too much for that to stay clean as scope grows)
+- add `MarkdownBlockParser` (ATX headings, paragraphs, backtick/tilde fenced code, blank-line
+  trivia, out-of-scope constructs — lists, block quotes, thematic breaks, setext underlines,
+  4+-space indented code, HTML blocks — kept verbatim as `.unknown`) and `MarkdownInlineParser`
+  (`[label](dest "title")` links, with an `!`-lookbehind guard so `![alt](src)` image markers
+  are left as text, and bracket-depth counting for nested labels)
+- lifted the "strip N leading spaces per physical line" mechanism (used by both org
+  `#+BEGIN_SRC` and Markdown fenced-code de-indentation) into `String.strippingLeadingSpaces`
+  on `RedBookCore`, and had `OrgSourceBlock.strippedBody` adopt it too — real duplication
+  removed, not just paralleled
+- two bugs caught by the coverage-driven test suite before landing: the ATX heading parser
+  validated its separating space but never advanced past it (titles came out with a leading
+  space); `MarkdownFencedCodeBlock.openingFenceSpan` was scoped to just the fence characters,
+  inconsistent with org's `beginSpan` (whole line) and wrong for the unterminated-block-with-
+  no-body fallback — widened to match
+- `MarkdownSyntaxTree` gains `nodes`, `text(of:)`, `reconstructedSource`, matching `OrgSyntaxTree`
+- add `RedBookMarkdownTests`; package now at 1192 lines / 506 regions, 225 tests, still 100%
+  line and region coverage
+- rationale: steps 4-5 of the approved Phase 2 plan — both source formats now parse into
+  structured, source-preserving, round-trippable trees; only normalization into the shared
+  `Document` (step 6) and the pre-existing coverage gap in the four untested modules (step 7)
+  remain before phase close-out
+
+### 2026-08-28 (v0.1.0, phase 2 step 3: org inline link parser)
+
+- add `OrgInlineParser`, parsing `[[target]]` / `[[target][label]]` links out of heading titles
+  and paragraph text; everything else stays as `.text` runs
+- an unescaped `[` inside a target/label aborts that link attempt rather than being absorbed
+  into it (otherwise a string like `[[unterminated then [[real]]` parsed as one link with a
+  nonsensical target instead of correctly falling back and finding the second link) — found via
+  writing the "retry after a failed link" test, not by inspection
+- a link's target/label may itself contain an embedded line break, since a paragraph's raw text
+  can span multiple physical lines
+- wired into `OrgBlockParser`'s heading and paragraph construction, replacing the single-text
+  placeholder from step 2
+- package still at 100% line and region coverage (now 701 lines / 284 regions, 144 tests)
+- rationale: step 3 of the approved Phase 2 plan — org headings/paragraphs now carry real
+  structure instead of opaque text blobs, completing the org side of the parsing pipeline
+  short of normalization (step 6)
+
+### 2026-08-28 (v0.1.0, phase 2 step 2: org block parser)
+
+- add `OrgNode` and its payload types (`OrgHeading`, `OrgParagraph`, `OrgSourceBlock`,
+  `OrgBlankLines`, `OrgUnknownLines`) plus `OrgInline`/`OrgText`/`OrgLink` to RedBookOrg
+- add `OrgBlockParser`, splitting org source into headings, paragraphs, `#+BEGIN_SRC` blocks,
+  blank-line trivia, and out-of-scope constructs (lists, tables, drawers, other `#+KEYWORD:`
+  lines, comments) kept verbatim as `.unknown` rather than misread as paragraph text; wired
+  into `OrgParser` with a new `OrgParserConfiguration` for TODO-keyword customization
+  (default `TODO`/`DONE`)
+- `OrgSyntaxTree` gains `nodes: [OrgNode]`, `text(of:)`, and `reconstructedSource` (a round-trip
+  check: it equals the original source for any well-formed parse)
+- headings/paragraphs produce a single verbatim `.text` inline for now; real inline parsing
+  (org `[[target][label]]` links) is step 3
+- add `RedBookOrgTests`; package now at 610 lines / 252 regions, still 100% coverage
+- rationale: this is step 2 of the approved Phase 2 plan, the first step that actually parses
+  org source into structured, source-preserving nodes rather than echoing raw text back;
+  two branches identified as genuinely unreachable during coverage work were simplified away
+  (a `text.isEmpty` paragraph guard and a `dropFirst/dropLast` emptiness guard) rather than
+  covered with contrived tests, per the coverage caveats already on record
+
+### 2026-08-28 (v0.1.0, phase 2 step 1: additive Core model fields)
+
+- add `Heading.todoKeyword`/`.tags`, `CodeBlock.info`, and `Link.title` to RedBookCore, all
+  defaulted so every existing call site keeps compiling unchanged
+- rationale: org headings and `#+BEGIN_SRC` blocks, and Markdown link titles, need these
+  fields to normalize losslessly; `todoKeyword`/`.tags` also finally give `RedBookStyle`'s
+  pre-existing `StyleSelector.orgTodoKeyword`/`.orgPropertyDrawer` cases something to select on
+- RedBookCore now at 100% line and region test coverage (was 26.67%/22.86% at phase start)
+
+### 2026-08-28 (v0.1.0, phase 2 step 0: scanner primitives and coverage gate)
+
+- add `SourceScanner`, `SourceLine`/`LineReader`, and `String.substring(in:)` to RedBookCore,
+  the shared cursor/line-splitting primitives the org and Markdown block parsers will build on
+- adopt swift-testing (`@Test`/`#expect`) for new test suites; the two existing XCTest cases in
+  `DocumentTests.swift` are left untouched, both frameworks coexist with no added dependency
+- add `Scripts/coverage.sh` and record a 100% line+region coverage goal in AGENTS.md, verified
+  as achievable for the new files (currently at 100%; package baseline was 26.67% region)
+- rationale: this is step 0 of the approved Phase 2 (minimal parsers) implementation plan —
+  the parsing layer was previously a stub with no scanner or node model at all; the coverage
+  gate is recorded upfront, per user instruction, so it shapes the parser design rather than
+  being retrofitted later
+
 ### 2026-08-28 (v0.1.0, fill in AGENTS.md project details)
 
 - replaced placeholder Mission Statement, Technology Stack, Development Guidelines, and Testing
