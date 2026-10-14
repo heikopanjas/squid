@@ -4,6 +4,43 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-10-14 (v0.4.0, 18:17 CEST, editor foundation hand-off)
+
+- recorded editor gaps, platform findings, swiftnio windows limitations, ipc alternatives,
+  framed tcp/protobuf, shared memory, and the emacs comparison in
+  `Docs/editor_foundation_handoff.md`
+- linked the hand-off from `AGENTS.md` and captured pending windows plan integration,
+  research sources, validation limits, open decisions, and concrete continuation steps
+- rationale: resume implementation and transport evaluation without repeating research
+  or treating proposals and dated dependency findings as implemented support
+- version remains 0.4.0: documentation only, with no code or dependency changes
+
+### 2026-10-14 (v0.4.0, 17:56 CEST, remote-capable sessions and transport evaluation)
+
+- added future cross-machine communication and end-to-end performance requirements to
+  the shared editor implementation plan and `AGENTS.md`
+- planned a versioned asynchronous service boundary with revisioned transactions,
+  acknowledgements, incremental updates, reconnect, and snapshot resynchronization
+- retained grpc as a candidate alongside framed binary tcp and zenoh shared-memory
+  optimization; no transport runtime has been selected or added
+- rationale: preserve remote operation while choosing local optimizations from editor
+  workload measurements rather than assuming one rpc framework provides the best performance
+- clarified backend workspace ownership, durable recovery boundaries, and separate local
+  frame-budget versus remote-acknowledgement metrics
+- version remains 0.4.0: architecture planning only, with no engine or dependency changes
+
+### 2026-10-14 (v0.4.0, 17:26 CEST, shared editor implementation plan)
+
+- integrated a staged terminal/graphical editor implementation plan into the design document
+- proposed retaining swift with native linux validation first, followed by indexed source
+  storage, transactions/history, view state, mapped presentation, and separate frontend proofs
+- planned optional lsp, index/reference services, host contracts, and performance/coverage gates
+- rationale: share editing semantics while isolating terminal cells, graphical layout, and
+  platform input; linux support alone does not require rewriting the existing engine
+- compared swift, rust, c++, and c and documented static linux sdk packaging constraints
+- synchronized `AGENTS.md` with the planned frontend boundaries and unverified linux target
+- version remains 0.4.0: implementation planning only; no engine, platform, or dependency changes
+
 ### 2026-10-14 (v0.4.0, 17:01 CEST, general text and lsp code architecture)
 
 - extended `Docs/redbook_software_design.md` with shared source documents, verbatim

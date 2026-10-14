@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-10-14 17:01 CEST (v0.4.0)
+**Last updated:** 2026-10-14 18:17 CEST (v0.4.0)
 
 <!-- {preamble} -->
 
@@ -25,10 +25,21 @@ The planned engine extension supports verbatim general text and standalone sourc
 optional LSP analysis. These capabilities are architecture targets, not implemented features
 in v0.4.0.
 
+The intended editor foundation is shared by terminal and graphical frontends. The staged
+implementation plan in `Docs/redbook_software_design.md` uses Swift as the proposed default,
+with Linux build/test validation first, followed by shared editing and separate frontend proofs.
+
+For resuming the editor/platform/IPC work, read
+[`Docs/editor_foundation_handoff.md`](Docs/editor_foundation_handoff.md). It records the
+2026-10-14 findings, validation limits, pending Windows plan integration, and continuation
+steps; its dated dependency observations are not platform support guarantees.
+
 ## Technology Stack
 
 - **Language:** Swift 6 (`swiftLanguageModes: [.v6]`)
 - **Platform:** macOS 14+
+- **Planned portability:** shared engine and terminal frontend on Linux; graphical proof on
+  macOS. Linux support is unverified until native builds and runtime tests pass.
 - **Package Manager:** Swift Package Manager (`Package.swift`)
 - **Version:** tracked in `VERSION` at the repo root (see Semantic Versioning below)
 - **Testing:** swift-testing, one test target per source target (8 of each as of v0.2.0) — see
@@ -106,6 +117,23 @@ load the project's existing workflow conventions.
 
 - **Two-layer AST:** keep the format-specific, loss-preserving syntax tree (e.g. `OrgSyntaxTree`,
   `MarkdownSyntaxTree`) separate from the normalized semantic AST (`Document`, `Block`, `Inline`)
+- **Planned shared editor foundation:** source storage, transactions, history, logical
+  selections, revisioned analysis, and source/presentation mappings are shared. Each frontend
+  owns input translation, key bindings, viewport state, wrapping, hit testing, and rendering.
+  Keep terminal cells and graphical glyph coordinates separate from source coordinates;
+  isolate platform frameworks in frontend adapters.
+- **Future cross-machine communication and performance:** keep session contracts asynchronous,
+  versioned, and serializable, with source revisions, transaction acknowledgements, and
+  resynchronization. Frontend layout and interaction must not depend on synchronous RPCs.
+  Evaluate gRPC, binary TCP, and local shared-memory-capable messaging against the same
+  workload on macOS/Linux/Windows before choosing a runtime; shared memory is optional,
+  and transport selection is separate from the engine language. Resolve files and language
+  services in the backend workspace when the frontend runs on another machine.
+- **Planned delivery sequence:** prove Linux compatibility, then source storage, editing
+  sessions, mapped presentation, and terminal/macOS graphical examples before optional LSP
+  analysis and reference services. New shared targets (`RedBookText`, `RedBookPresentation`,
+  `RedBookLSP`) remain proposals until implemented with matching test targets. Preserve
+  current APIs where possible; prefer measured platform fixes over a language rewrite.
 - **Planned text/code architecture:** retain authoritative source text, format/language
   identity, URI, and revision independently of semantic projections. General text stays
   verbatim; standalone code can initially use whole-file `CodeBlock` content. Symbols,

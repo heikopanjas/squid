@@ -14,6 +14,8 @@ RedBook is a Swift 6 structured-document engine for transforming org-mode and Ma
 
 The planned extension brings general text and standalone source code into the same document-processing architecture. General text remains verbatim; source code gains optional language analysis through the Language Server Protocol (LSP). These capabilities are design targets and are not implemented in v0.4.0. The extension concerns the reusable engine; a native editing surface remains separate work.
 
+RedBook is intended to provide the shared document and editing foundation for terminal and graphical editors. Both frontends should use the same source storage, editing operations, and analysis while maintaining their own input handling and layout. The staged delivery plan is in [Shared Editor Implementation Plan](#shared-editor-implementation-plan).
+
 RedBook is not merely a Markdown editor, an org-mode clone, or a graph-note application. Its central purpose is to provide a document engine with:
 
 - loss-preserving parsing
@@ -453,7 +455,24 @@ AST → HTML → WebView → CSS
 
 That route can be flexible, but it risks losing precise native editor control.
 
-Preferred macOS direction:
+The planned frontend boundary is:
+
+```text
+Terminal input adapter ─┐
+                       ├─ Shared commands → editing session → source changes
+Graphical input adapter┘                              ↓
+                                      parsing / normalization / analysis
+                                                     ↓
+                                      presentation with source mappings
+                                           ├─ Terminal layout / renderer
+                                           └─ Graphical layout / renderer
+```
+
+Share document meaning, editing behavior, source mappings, and style resolution. Each frontend owns viewport geometry, wrapping, hit testing, and conversion between display coordinates and logical positions. A terminal display cell, a graphical glyph position, and a source column are different coordinates. Terminal widths need explicit treatment of tabs, combining characters, wide characters, emoji, and terminal capabilities; Unicode's width property alone is insufficient. See [Unicode terminal-width guidance](https://www.unicode.org/reports/tr11/).
+
+Keep key bindings, escape-sequence decoding, native input composition, clipboard access, mouse events, and accessibility in frontend adapters. Input adapters translate interactions into shared editing commands; rendering adapters consume immutable presentation snapshots and map display locations back to source positions. Fonts and precise spacing remain available to graphical themes; terminal themes select supported attributes and cell-based layout without rewriting content.
+
+The macOS graphical backend can use:
 
 ```text
 RedBook AST
@@ -748,6 +767,8 @@ These may influence features, but they should not define the core architecture.
 - incremental parsing strategy
 - renderer integration
 
+The concrete delivery sequence for this phase and the text/code extension is defined in [Shared Editor Implementation Plan](#shared-editor-implementation-plan). `EditorModel` currently holds data; it does not implement these editing capabilities.
+
 ### Planned extension: General text and source code
 
 This engine extension can proceed independently of the native editor integration in Phase 7:
@@ -767,6 +788,139 @@ Each new source target needs a matching test target under the existing coverage 
 - quotation extraction preserves code layout and stale symbol ranges do not become current reference targets
 
 Use deterministic fake-server tests for protocol and lifecycle behavior, complemented by integration checks against a configured real server. The extension does not change the existing org-mode and Markdown parsing contracts.
+
+## Shared Editor Implementation Plan
+
+This plan delivers a reusable editing engine, a terminal proof on macOS and Linux, and a graphical proof on macOS. Swift remains the proposed implementation language. Linux graphical integration is a later adapter milestone; it must not require changing the shared engine. These are planned deliverables, not claims of current support.
+
+The proposed defaults are to validate Swift before considering a migration and to establish the Linux engine/terminal path before a Linux GUI. They are planning assumptions; the language comparison below records when an alternative could become appropriate.
+
+Future cross-machine frontend/backend communication must remain possible. End-to-end editing latency, tail latency, CPU, and memory use drive transport selection; a library's maximum message throughput is not sufficient evidence of editor performance. Local delivery comes first, but session interfaces must be asynchronous and serializable from the outset.
+
+### Language and platform direction
+
+Swift is supported on Linux with official toolchains and containers, [Swift Package Manager](https://www.swift.org/install/linux/), [Foundation](https://github.com/swiftlang/swift-corelibs-foundation), and [Swift Testing](https://github.com/swiftlang/swift-testing). RedBook's current source targets do not import UI frameworks. The manifest's `.macOS(.v14)` entry sets the Apple deployment minimum; it does not itself prohibit Linux builds. Linux compatibility must nevertheless be established by compiling and running the actual package and tests there.
+
+| Language | Assessment for RedBook |
+|---|---|
+| Swift | Proposed default: preserve existing parsers, models, and tests; validate Linux behavior and distribution first. |
+| Rust | Strong alternative if measured portability, deployment, or integration requirements justify a rewrite. Its ownership system provides compile-time memory-management checks; the existing Swift implementation would need porting, and a Swift graphical frontend would need an interoperability boundary. |
+| C++ | Consider when integration with a particular C++ UI or library stack becomes decisive. A rewrite introduces new ownership, Unicode, build, and API-design work; Linux support alone does not justify it. |
+| C | Useful for narrow platform interfaces and an eventual foreign-function interface. A full engine rewrite would require explicit memory ownership and replacements for Swift's value models and Unicode operations. |
+
+These are project tradeoffs, not comparative performance results. See [Rust ownership](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html), [Rust FFI](https://doc.rust-lang.org/nomicon/ffi.html), and [Swift C/C++ interoperability](https://www.swift.org/documentation/cxx-interop/). A native dependency can be isolated behind an adapter without migrating the engine.
+
+Use native Linux builds for initial validation. The [Swift Static Linux SDK](https://www.swift.org/documentation/articles/static-linux-getting-started.html) is a later executable-distribution option: it requires a matching open-source toolchain and statically available dependencies, and does not support dynamic loading. Do not assume it solves packaging of a graphical toolkit or every Foundation/process API. Language-server executables remain separately configured dependencies.
+
+### Module and ownership boundaries
+
+- `RedBookCore`: format-neutral source identity, revisions, byte ranges, annotations, and semantic document values; no frontend or LSP process dependency.
+- Proposed `RedBookText`: indexed editable text storage, immutable snapshots, and coordinate conversion; depends only on `RedBookCore`.
+- `RedBookNormalize`: retain existing normalization and produce source mappings alongside semantic projections. Parser adapters stay in the format modules or integration layer.
+- `RedBookStyle`: resolve user rules into presentation styles, including capability-appropriate terminal themes.
+- Proposed `RedBookPresentation`: content runs, decorations, and source-to-presentation mappings; depends on `RedBookCore` and `RedBookStyle`, with no terminal or graphical geometry.
+- `RedBookEditor`: coordinate editing sessions, commands, history, and view state above text storage and presentation; consume format analysis through an explicit adapter contract. Preserve `EditorModel` as a compatible data projection during migration.
+- `RedBookIndex` / `RedBookReferences`: consume current analysis for indexing, resolution, and reference updates. Proposed `RedBookLSP` remains optional and supplies annotations through the same analysis boundary.
+- Frontend proofs live in separate example packages so AppKit dependencies never enter Linux engine builds. Each frontend owns its event loop, platform resources, layout, and rendering.
+
+A document session owns authoritative text, history, and the current revision. Each attached view owns its caret/selection, viewport, folds, and presentation mode. Serialize document mutations through one session owner; send immutable `Sendable` snapshots to background analysis and frontend adapters. Keep UI isolation in graphical adapters rather than applying `@MainActor` to the engine.
+
+### Process boundary and future network transport
+
+Keep the engine usable in-process and place process/network transport in an adapter above it. Define a versioned service contract using document/session IDs, canonical source byte ranges, expected revisions, transaction IDs, acknowledgements, incremental updates, and snapshot resynchronization. RPC request IDs correlate replies; transaction IDs separately prevent duplicate application after uncertain delivery. Shared-memory buffer handles and process pointers must never be required by the portable contract.
+
+The backend owns authoritative document state and serializes mutations. Frontends retain renderable content and pending commands, own layout and input composition, and receive updates asynchronously. Cursor hit testing, scrolling, and repaint must not wait for a synchronous RPC. The client design must allow immediate local feedback and reconciliation of pending edits; a network transport cannot eliminate network round-trip latency.
+
+Evaluate the following candidates before selecting a production transport:
+
+| Candidate | Purpose of the comparison |
+|---|---|
+| gRPC with Protocol Buffers | Baseline for typed cross-language services and bidirectional network streams; validate the complete implementation on Windows and reconcile its macOS deployment requirements. |
+| Framed TCP with Protocol Buffers | Simpler binary baseline to measure RPC-framework overhead; framing, correlation, bounded queues, and lifecycle handling remain implementation responsibilities. |
+| Zenoh with optional shared memory | Evaluate one messaging abstraction with network delivery and local payload optimization; validate C/Swift integration and the exact shared-memory feature/API version on all target platforms. |
+
+gRPC remains a candidate rather than being rejected because of SwiftNIO's Windows gaps. The protocol, its concrete runtime, and the engine language are separate choices. Avoid committing the core to any networking runtime before platform validation. See [gRPC performance guidance](https://grpc.io/docs/guides/performance/) and [Zenoh transport optimization](https://zenoh.io/blog/2026-08-17-zenoh-1.10/).
+
+Use persistent asynchronous sessions, incremental changes, and bounded queues. Keep bulk snapshot/annotation transfers from starving edit acknowledgements; test scheduling and flow control under simultaneous traffic. Separate RPC streams do not by themselves guarantee isolation when they share a connection. Shared memory is an optional local optimization for large buffers, with ordinary serialized network delivery available for the same content. Plain TCP/gRPC does not automatically acquire a shared-memory data path.
+
+Prototype the transports using the same transaction/update traces before building the full editing engine, then rerun measurements with the real engine. Measure acknowledgement latency at the 50th, 95th, and 99th percentiles, idle and loaded CPU, allocations, copy costs, and sustained memory use. Cover small edits, 1 MiB/10 MiB snapshots, slow readers, bursts, abrupt disconnection, lost acknowledgements, reconnect, and backend restart on macOS, Linux, and native Windows. Include two-machine runs and controlled round-trip delays; distinguish immediate frontend feedback from authoritative backend acknowledgement.
+
+Future remote deployment requires authenticated/encrypted connections and explicit backend workspace identity. Resolve document URIs, file access, save operations, and language-server configuration in that workspace; frontend file dialogs request backend operations rather than assuming a shared filesystem. Recovery must distinguish an acknowledged edit from a durably persisted edit. Collaborative conflict merging is a separate capability from connecting a frontend to a remote authoritative backend.
+
+### Milestone 1: Establish Linux compatibility
+
+- Run the existing package's debug tests and release build on macOS and Ubuntu 24.04 x86_64, using pinned released Swift 6 toolchains. Add Linux arm64 as a separate validation job before claiming support for that architecture.
+- Correct demonstrated API or behavior differences while preserving existing parsing contracts. Keep the macOS deployment minimum; do not add a fictitious Linux deployment entry to `Package.swift`.
+- Make `Scripts/coverage.sh` locate platform-specific test binaries and matching LLVM coverage tools instead of assuming an Xcode bundle and `xcrun`. Enforce the existing line/region coverage goal for shared targets on both operating systems.
+- Establish CI for tests, coverage, and release compilation. Record exact tested toolchain and OS versions. Retain Swift unless actual failures reveal an unmet requirement that cannot reasonably be resolved through platform adapters.
+
+Acceptance: existing tests pass on both operating systems, coverage is reported for the correct binaries, and a minimal Linux executable links and consumes RedBook. Cross-compilation alone is insufficient evidence of runtime support.
+
+### Milestone 2: Source storage and coordinate maps
+
+- Add shared source documents containing exact text, URI, format/language identity, and revision. Support verbatim general text and standalone code without requiring a language server.
+- Implement indexed storage behind a value-oriented snapshot API. Use a balanced piece tree with retained source chunks and cached UTF-8, UTF-16, and line metrics so edits and snapshots avoid copying the complete document. Account for CRLF and Unicode boundaries across pieces; use a simple string model as the test oracle.
+- Expose snapshot range reads, line lookup, and atomic range replacements. Source byte offsets are authoritative. Provide checked conversions for source locations and LSP UTF-8/UTF-16 positions, including scalar boundaries within a grapheme cluster.
+- Preserve existing line terminators and choose the document's first terminator for newly inserted line breaks, defaulting to LF when none exists. Keep grapheme boundaries for user-facing caret movement distinct from external analysis ranges.
+
+Acceptance: randomized edits match the string oracle; snapshots remain unchanged after subsequent edits; empty files, CRLF splits, non-ASCII text, and missing final newlines round-trip exactly. Benchmark localized edits and range lookup on 100 KiB, 1 MiB, and 10 MiB fixtures, including a long-line fixture.
+
+The storage approach follows the indexed-chunk rationale in [VS Code's text-buffer implementation](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation); its reported performance is not evidence of Swift performance. Validate RedBook's own implementation and snapshot costs.
+
+### Milestone 3: Transactions, history, and view state
+
+- Define shared insert/delete/replace, selection, movement, undo, and redo commands. Key bindings remain outside the engine. Screen-relative movements are resolved by the frontend's layout into logical positions before updating selection.
+- Validate transactions against an expected source revision. Apply non-overlapping edits atomically, reject invalid ranges or stale revisions without partial changes, and emit a change set with the new revision and affected ranges.
+- Group undo using explicit command/typing/composition boundaries. Treat a committed input composition as one history action; canceling composition restores the pre-composition state. Native marked-text presentation stays in the graphical adapter.
+- Bound retained history through a configurable budget and release source chunks no longer referenced by live snapshots or history. Test history eviction without invalidating current text or snapshots.
+- Track selections as anchor/head positions with insertion affinity and transform them through edits. Maintain independent view states over one document. Collapsing deletions move affected anchors to the replacement boundary; generated quotations are read-only and navigate to their source.
+
+Acceptance: command replay produces identical source and history regardless of input adapter; undo/redo restores exact text; selection transforms work across insertions and deletions; two views retain independent carets and viewport state.
+
+### Milestone 4: Synchronization and mapped presentation
+
+- Introduce an analysis adapter receiving immutable source snapshots and returning revision-associated syntax, semantic content, diagnostics, and origin mappings. Adapt the current org/Markdown parsers; add verbatim and whole-file code projections.
+- Build explicit mappings from visible content to source ranges, including removed delimiters, transformed line endings, and generated content. Retain this mapping alongside normalization rather than expecting semantic `Inline.text(String)` to recover source positions.
+- First deliver source-mode editing. Enable rendered editing only for regions with a defined mapping and source replacement operation; initially keep complex transformed regions read-only. Boundary affinity determines insertion around hidden markup. Never regenerate the whole source from the semantic AST for a local edit.
+- Resolve styles and decorations into immutable presentation snapshots. Emit revisioned change notifications, invalidate affected projections and analysis, and reject late results for older revisions. Make source editing available while analysis is pending.
+- Begin with background full parsing as a correctness baseline. Add incremental parsing/normalization and presentation invalidation where profiling shows full work exceeds the interaction budget. Require incremental results to match full analysis, with full recomputation on ambiguous invalidation.
+
+Acceptance: source/presentation round trips work for headings, emphasis, links, lists, and code; cursor placement in `**hello**` maps to the intended source boundary; normalized newlines do not shift source positions; stale analysis cannot replace current presentation.
+
+### Milestone 5: Prove terminal and graphical frontends
+
+- Build a minimal terminal editor for macOS and Linux using POSIX terminal input and a documented VT-style output subset. Cover resize, text insertion, navigation, selection, scrolling, bracketed paste, undo/redo, and explicit terminal capability settings. Limit compatibility claims to tested terminals.
+- Implement cell-width and wrapping policy in the terminal adapter, including tabs, combining sequences, wide characters, emoji, and ambiguous-width settings. Escape source control characters for display so content is not interpreted as terminal commands. Repaint affected visible regions.
+- Build a macOS graphical proof using AppKit and TextKit 2. Cover proportional fonts, native composition, selections, hit testing, viewport changes, clipboard, and accessibility. Apply the same shared transactions rather than letting native text storage become an independent authority.
+- Keep graphical glyph coordinates and terminal cell coordinates separate. Each adapter exposes logical navigation/hit-test results and consumes the shared mapped presentation. Test different themes without document rewrites.
+
+Acceptance: both frontends replay the same edit scenarios to identical source and undo results. PTY tests verify terminal input and cleanup; native integration tests verify composition and caret mapping. Changes in one view are visible in the other without sharing viewport state.
+
+### Milestone 6: Add optional code analysis
+
+- Implement the documented `RedBookLSP` lifecycle, capability negotiation, full/incremental synchronization, cancellation, and restart handling after the source/session contracts are stable.
+- Start with symbols, semantic tokens, and diagnostics. Normalize them into source annotations, preserve flat versus hierarchical outlines, and bind responses to document revisions. Account for unversioned diagnostic notifications explicitly.
+- Validate transport and lifecycle with deterministic fake servers and exercise caller-configured real servers on macOS and Linux. Unavailable servers or unsupported features must leave editing and source preservation operational.
+
+Acceptance: Unicode coordinates, delayed replies, server crashes, and unsupported capabilities cannot corrupt source or apply stale annotations. Standalone source files still work with no server configured.
+
+### Milestone 7: Indexing, references, and host integration
+
+- Build actual index update and resolution services over current analysis; keep code-symbol relationships separate from org/Markdown document links. Update derived indexes after edits and document identity changes.
+- Support source-based text/code excerpts with exact layout. Persistent symbol references require explicit fragment identity and reconciliation; changed or missing targets remain unresolved rather than silently moving to another symbol.
+- Define host contracts for load/save, savepoint/dirty state, and external source replacement. The backend host owns workspace file access, encoding policy, atomic file writes, and filesystem watchers; frontends own file dialogs and clipboard. File dialogs address the backend workspace when processes run on different machines. External replacement invalidates revisions and analysis through the shared session.
+
+Acceptance: excerpts preserve whitespace, deleted targets are reported, stale ranges are never treated as current targets, and save/load preserves source through the host contract. Concurrent external changes are reported rather than silently overwriting unsaved edits.
+
+### Milestone 8: Performance and delivery gates
+
+- Record storage, snapshot, parsing, projection, position lookup, transport, and visible-layout timings separately. Use deterministic edit traces and document test hardware. As an initial local target, localized editing and visible updates on the 1 MiB fixture should fit a 16 ms frame budget at the 95th percentile in release builds, excluding asynchronous language-server work. Remote acknowledgement timings include network delay and are reported separately from the frontend frame budget.
+- For larger documents, keep source edits and viewport rendering responsive while analysis runs asynchronously. Do not promise every full parse or language-server response within one frame. Investigate regressions with profiles before changing the language or storage design.
+- Run meaningful property, replay, Unicode, concurrency, and adapter tests. Create a test target with each new shared source target and preserve the 100% line/region coverage goal. Track example/frontend integration coverage separately.
+- Maintain source-compatible existing parser APIs where possible; document any public API changes and apply the project's versioning rules per implemented code change. Update this design, `AGENTS.md`, and `UPDATES.md` as milestones land. Commit only when requested.
+- Ship native Linux builds first. Validate static executable packaging as a separate milestone if a self-contained terminal distribution is needed. Add further Linux distributions, architectures, and a Linux GUI only after their actual dependencies and runtime behavior pass validation.
+
+The editor foundation is ready when both frontend proofs share the source/session APIs, preserve edits and history, map positions correctly, and pass Linux/macOS validation. The reference and LSP milestones enrich that foundation without becoming prerequisites for basic editing.
 
 ## Design Principle Summary
 
