@@ -2,6 +2,8 @@
 
 **Structured document engine for org-mode and Markdown**
 
+**Planned extension: verbatim general text and source code with optional LSP analysis**
+
 *Author: Heiko*
 
 ---
@@ -9,6 +11,8 @@
 ## Overview
 
 RedBook is a Swift 6 structured-document engine for transforming org-mode and Markdown documents into internal representations that can power a highly customizable editor.
+
+The planned extension brings general text and standalone source code into the same document-processing architecture. General text remains verbatim; source code gains optional language analysis through the Language Server Protocol (LSP). These capabilities are design targets and are not implemented in v0.4.0. The extension concerns the reusable engine; a native editing surface remains separate work.
 
 RedBook is not merely a Markdown editor, an org-mode clone, or a graph-note application. Its central purpose is to provide a document engine with:
 
@@ -31,7 +35,7 @@ A heading in the source document should not imply a fixed font, size, weight, or
 
 ## Core Architecture
 
-The high-level processing pipeline is:
+The org-mode and Markdown processing pipeline is:
 
 ```text
 Source text
@@ -59,6 +63,20 @@ The major layers are:
 - Renderer
 
 RedBook should remain format-aware without being format-bound. org-mode and Markdown are input/source formats, but the editor should operate on RedBook's internal document model.
+
+The planned shared architecture retains an authoritative source document before deriving format-specific representations:
+
+```text
+Source document: exact text, format/language identity, URI, revision
+  ├─ Org / Markdown → loss-preserving syntax tree → normalized Document
+  ├─ General text   → verbatim content           → normalized Document
+  └─ Source code    → whole-file code content    → normalized Document
+                   → optional language server  → source-range annotations
+
+Document + available annotations → style engine → editor / renderer
+```
+
+Language-server results enrich the document asynchronously. They do not replace the source text or require every supported language to produce a local syntax tree. Content remains usable when analysis is unavailable.
 
 ## Swift Package Layout
 
@@ -104,9 +122,17 @@ RedBook/
 
 This keeps parsing, semantics, typography, indexing, references, and editor behavior separate.
 
+The extension proposes an optional `RedBookLSP` module for language-server communication and lifecycle management. It consumes shared source and analysis models from `RedBookCore`; the core must remain independent of LSP transport, server processes, and language-specific tooling. This module is not yet declared in `Package.swift`. The existing parser, normalization, style, index, reference, and editor boundaries remain in place.
+
 ## Two-Layer AST Design
 
-RedBook should use two document representations.
+RedBook should keep source representation separate from normalized meaning. Org-mode and Markdown use the two AST layers below. General text and source code share the source-document foundation without requiring a format-specific syntax tree.
+
+### Shared source document (planned)
+
+A source document owns exact source text, format identity, optional programming-language identity, document URI, and revision. It is the authority for source extraction, analysis requests, and future rewriting. Existing syntax trees should be associated with the source revision they describe.
+
+Preserve tabs, blank lines, trailing spaces, and original line terminators. The semantic model is a derived projection: existing org-mode and Markdown normalization changes line endings and drops blank-line trivia, so it cannot reconstruct the original source. Language servers must receive the original source rather than normalized text. This design operates on decoded text; file encoding and binary-file support are outside this extension.
 
 ### Loss-preserving syntax tree
 
@@ -178,6 +204,14 @@ public enum Inline: Sendable, Equatable {
 
 The semantic AST should be suitable for analysis, rendering, indexing, and editor operations.
 
+### Verbatim content and analysis annotations (planned)
+
+General text needs an explicit verbatim content representation that retains whitespace and line layout. Do not infer headings, links, lists, emphasis, or prose paragraphs from it. Keep its content exact rather than applying the existing prose normalization rules.
+
+Standalone source code can initially project into one `CodeBlock` containing the complete file and language identity. Preserve its whitespace and keep the original source document available regardless of any normalization used for presentation. This reuses the existing code-content model without inventing a universal programming-language AST.
+
+Represent document symbols, token classifications, and analysis diagnostics as optional annotations over source ranges, associated with a source revision. Symbols may form an outline and expose declaration regions; functions and classes do not need to become prose blocks. LSP document symbols and semantic tokens are selected analysis results, not a complete loss-preserving syntax tree. A local parser may be added later where complete syntax or offline analysis is required.
+
 ## Source Locations
 
 Use explicit, serializable source locations instead of relying only on `String.Index`.
@@ -204,6 +238,14 @@ This helps with:
 - persistence
 - debugging
 - source-to-AST mapping
+
+### External position mapping (planned)
+
+RedBook's scanner currently uses UTF-8 byte offsets, one-based lines, and one-based grapheme-cluster columns. LSP positions use zero-based lines and offsets in a negotiated encoding, with UTF-16 as the default. These columns cannot be copied directly into `SourceLocation`. See the [LSP position specification](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/types/position.md).
+
+A reusable position map must convert between external positions and canonical source byte ranges for the exact source revision. Handle UTF-8 and UTF-16, emoji, combining characters, CRLF/CR/LF, and end-of-file positions. External ranges can end inside a grapheme cluster; preserve their byte boundaries rather than silently rounding them to Swift `Character` boundaries. Adapters must account for the current source-slicing helpers' character-boundary restriction.
+
+Build the line index once per source snapshot and reuse it across analysis results. Avoid rescanning the entire file separately for each symbol, token, or diagnostic.
 
 ## Swift 6 Design Choices
 
@@ -258,6 +300,28 @@ public protocol Parser {
 ```
 
 Concrete parsers can use mutable scanner types internally.
+
+### Optional LSP analysis (planned)
+
+Keep the handwritten org-mode and Markdown parsers. Programming-language analysis can be delegated to external language servers through `RedBookLSP`, avoiding a separate parser implementation for every language. LSP standardizes language-service requests and responses; it does not standardize full syntax-tree export. See the [LSP overview](https://microsoft.github.io/language-server-protocol/) and [protocol specification](https://github.com/Microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/specification.md).
+
+The initial integration covers:
+
+- JSON-RPC transport, initialization, capability negotiation, and shutdown
+- caller-provided server executable, workspace root, and configuration
+- document open/change/close synchronization, supporting full or incremental updates according to server capabilities
+- document symbols for outlines, semantic tokens for classification, and diagnostics
+- asynchronous requests, cancellation, and server-failure handling
+
+Request only supported features. Accept hierarchical `DocumentSymbol` results or flat `SymbolInformation` results without inferring a hierarchy from the latter's ranges or container names. Token classifications are optional and need not cover every source character. See the [document symbols specification](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/language/documentSymbol.md) and [semantic tokens specification](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/language/semanticTokens.md).
+
+Server startup, unavailable capabilities, malformed source, and analysis failure must not prevent access to preserved text. Completion, formatting, refactoring, and a native editing surface are outside the initial analysis scope.
+
+### Analysis revisions (planned)
+
+Associate analysis with the document URI and source revision it describes. Capture the revision when dispatching a request and prevent a late response for an older revision from replacing current annotations. Use diagnostic versions when supplied by the server; unversioned notifications require lifecycle-aware handling rather than an assumption that they describe the latest snapshot.
+
+Source replacement invalidates affected analysis and position maps. Preserve the source independently of analysis caches, and expose unavailable or stale analysis explicitly. Restarting a server requires synchronizing the current source again before accepting fresh analysis.
 
 ## org-mode Scope
 
@@ -377,6 +441,8 @@ The core principle:
 Same document. Different presentations. No document rewrite required.
 ```
 
+For the planned extension, verbatim text receives user-controlled typography and source-code token classifications can select theme rules. Language servers describe token roles; they must not decide fonts, colors, weight, or spacing. Analysis changes presentation annotations without rewriting source content.
+
 ## Rendering Direction
 
 Avoid making this the main architecture:
@@ -471,6 +537,8 @@ This enables:
 - detecting broken links
 - renaming or moving documents safely
 
+General text and source files should participate in document identity and indexing through the same shared source-document model. Do not infer document links from arbitrary text or treat programming-language symbol references as Markdown/org links. Richer code navigation can later use additional LSP capabilities and its own normalized relationships. The current index types are data structures; automatic indexing and resolution still require implementation.
+
 ## Referenceable Fragments and Quoted Inclusions
 
 RedBook should distinguish:
@@ -490,6 +558,10 @@ Blocks are layout/document units.
 Fragments are addressable semantic regions.
 Quotes are rendered references to those regions.
 ```
+
+For the planned extension, verbatim text ranges and LSP symbol regions can also be referenced or quoted. Extract quotations from authoritative source ranges so code indentation and line layout survive. The [LSP document symbol model](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/language/documentSymbol.md) supplies declaration and selection ranges, but neither ranges nor symbol names guarantee durable identity across edits.
+
+Keep temporary navigation locations separate from persistent `FragmentID` values. Durable code-fragment references need an identity and reconciliation policy before automatic updates can be promised; moved, renamed, or deleted symbols must not silently retarget a quotation. The current reference types provide model concepts, while resolution and durable identity reconciliation remain implementation work.
 
 Example fragment identity:
 
@@ -585,6 +657,8 @@ RedBook is best described as:
 
 > A Swift 6 structured-document engine for org-mode and Markdown, with loss-preserving parsing, normalized semantics, precise typography, cross-document linking, referenceable fragments, and quoted inclusions.
 
+The planned general-text and source-code extension broadens the input formats while retaining that identity. Verbatim source and optional LSP annotations make code navigable and referenceable without requiring RedBook to implement compiler semantics for every language.
+
 Its strongest differentiator is not graph-based knowledge management alone. Its differentiator is the combination of:
 
 - plain-text source formats
@@ -607,6 +681,8 @@ RedBook should not initially try to be:
 - a WebView-first Markdown previewer
 - a fully opinionated writing environment
 - a graph-first knowledge-management product
+- a compiler or a complete programming-language AST for every source language
+- an IDE feature suite as part of the initial LSP analysis extension
 
 These may influence features, but they should not define the core architecture.
 
@@ -672,14 +748,36 @@ These may influence features, but they should not define the core architecture.
 - incremental parsing strategy
 - renderer integration
 
+### Planned extension: General text and source code
+
+This engine extension can proceed independently of the native editor integration in Phase 7:
+
+1. Introduce shared source documents with exact text, identity, URI, and revision; add verbatim text and whole-file code projections.
+2. Add reusable source-position maps and revision-associated annotation models.
+3. Implement the optional `RedBookLSP` module with document synchronization, symbols, semantic tokens, and diagnostics.
+4. Connect available analysis to typography, indexing, and temporary referenceable regions. Define durable fragment reconciliation before supporting persistent symbol quotations across revisions.
+
+Each new source target needs a matching test target under the existing coverage gate. Acceptance scenarios include:
+
+- exact source round trips for empty files, tabs, blank lines, trailing spaces, mixed line endings, and missing final newlines
+- general text containing org/Markdown markers remains verbatim
+- Unicode and line-ending position conversions, including external ranges within grapheme clusters
+- full and incremental synchronization, delayed responses, revision invalidation, and server restart
+- unsupported capabilities, flat and hierarchical symbols, partial token coverage, malformed code, and server failure
+- quotation extraction preserves code layout and stale symbol ranges do not become current reference targets
+
+Use deterministic fake-server tests for protocol and lifecycle behavior, complemented by integration checks against a configured real server. The extension does not change the existing org-mode and Markdown parsing contracts.
+
 ## Design Principle Summary
 
 The central design principles are:
 
 - Preserve source syntax where it matters.
+- Keep authoritative source text and its revision separate from derived representations.
 - Normalize meaning separately from syntax.
 - Keep typography out of the parser.
 - Make visual style user-controlled.
+- Treat optional language analysis as revision-associated annotations.
 - Support document links structurally.
 - Support referenceable fragments without adopting a block-only model.
 - Treat quoted inclusions as rendered references, not copied content.

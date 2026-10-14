@@ -4,6 +4,20 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-10-14 (v0.4.0, 17:01 CEST, general text and lsp code architecture)
+
+- extended `Docs/redbook_software_design.md` with shared source documents, verbatim
+  text and whole-file code projections, and source-range analysis annotations
+- planned an optional `RedBookLSP` module for caller-configured language servers,
+  capability negotiation, synchronization, symbols, semantic tokens, and diagnostics
+- documented source-coordinate conversion, revision-aware analysis, and the boundary
+  between temporary symbol ranges and durable fragment identity
+- rationale: support additional text formats and external code analysis while preserving
+  source fidelity, existing parser boundaries, and user-controlled typography
+- synchronized `AGENTS.md` guidance and documented extension acceptance scenarios;
+  these are design targets, not implemented engine capabilities
+- version remains 0.4.0: architecture documentation only, with no code or dependency changes
+
 ### 2026-10-14 (v0.4.0, repository skills for codex)
 
 - added the init-session skill under `.codex/skills/` and git-workflow,

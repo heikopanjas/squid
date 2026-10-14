@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-10-14 (v0.4.0)
+**Last updated:** 2026-10-14 17:01 CEST (v0.4.0)
 
 <!-- {preamble} -->
 
@@ -20,6 +20,10 @@ that can power a highly customizable, typography-aware editor. It is not a Markd
 an org-mode clone, or a graph-note app — its differentiators are source fidelity, precise
 typography as user-controlled style rules (not parser-hardcoded), cross-document linking, and
 referenceable/quotable fragments. See `Docs/redbook_software_design.md` for the full design.
+
+The planned engine extension supports verbatim general text and standalone source code with
+optional LSP analysis. These capabilities are architecture targets, not implemented features
+in v0.4.0.
 
 ## Technology Stack
 
@@ -102,6 +106,20 @@ load the project's existing workflow conventions.
 
 - **Two-layer AST:** keep the format-specific, loss-preserving syntax tree (e.g. `OrgSyntaxTree`,
   `MarkdownSyntaxTree`) separate from the normalized semantic AST (`Document`, `Block`, `Inline`)
+- **Planned text/code architecture:** retain authoritative source text, format/language
+  identity, URI, and revision independently of semantic projections. General text stays
+  verbatim; standalone code can initially use whole-file `CodeBlock` content. Symbols,
+  token classifications, and analysis diagnostics belong in source-range annotations,
+  not prose blocks or a universal programming-language AST.
+- **Planned optional LSP module:** isolate transport, server processes, capability
+  negotiation, and document synchronization in `RedBookLSP`; keep `RedBookCore` independent
+  of that module. Callers provide server/workspace configuration. Start with symbols,
+  semantic tokens, and diagnostics; missing analysis must leave source content usable.
+- **External coordinates and analysis revisions:** convert negotiated LSP positions through
+  reusable maps for the exact source revision; never equate UTF-16 columns with grapheme
+  columns or silently round external ranges to character boundaries. Prevent stale analysis
+  from replacing current annotations. Temporary symbol ranges do not provide persistent
+  fragment identity; durable references require a separate reconciliation policy.
 - **Source syntax ≠ document meaning ≠ visual appearance:** never let a parser hardcode font,
   size, weight, or spacing; the semantic model describes structure, the style engine decides
   rendering
