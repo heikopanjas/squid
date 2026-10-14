@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-10-14 (v0.4.0, repository skills for codex)
+
+- added the init-session skill under `.codex/skills/` and git-workflow,
+  recent-updates, and semantic-versioning skills under `.agents/skills/`
+- refreshed `.slopctl/tracker.yml` to track the installed skills
+- rationale: make the existing project workflow conventions available to codex
+- version remains 0.4.0: this change adds workflow documentation and metadata
+  without changing application code or public API
+
 ### 2026-08-28 (v0.4.0, nested/multi-line list parsing for org and Markdown)
 
 - implemented list parsing in both `OrgBlockParser` and `MarkdownBlockParser` — unordered

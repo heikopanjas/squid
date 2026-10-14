@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-08-28 (v0.4.0)
+**Last updated:** 2026-10-14 (v0.4.0)
 
 <!-- {preamble} -->
 
@@ -56,6 +56,10 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 
 1. `AGENTS.md` (this file - primary instructions and single source of truth)
 2. Agent-specific reference file (if present - points back to AGENTS.md)
+
+Repository skills for session initialization live in `.codex/skills/init-session/`.
+Commit, update-log, and versioning skills live in `.agents/skills/` so Codex can
+load the project's existing workflow conventions.
 
 ### Update Protocol (CRITICAL)
 
