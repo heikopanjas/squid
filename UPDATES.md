@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.4.0, 07:13 CET, repository ignore and attribute files)
+
+- added a project-specific `.gitignore` covering `.DS_Store`, `.build/`, `.swiftpm/`,
+  `xcuserdata/`, `DerivedData/`, and `.claude/settings.local.json`
+- removed the generic cross-language `.gitattributes`
+- rationale: the previous template `.gitignore` was deleted and listed tooling this swiftpm
+  package does not use; the new file stays self-contained instead of relying on a personal
+  global ignore, and the attributes file mostly covered languages and formats absent here
+- version remains 0.4.0: repository configuration only, with no code changes
+
 ### 2026-10-14 (v0.4.0, 18:17 CEST, editor foundation hand-off)
 
 - recorded editor gaps, platform findings, swiftnio windows limitations, ipc alternatives,

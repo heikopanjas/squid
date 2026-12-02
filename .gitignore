@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager build output, including coverage data
+.build/
+
+# Xcode package configuration and user state
+.swiftpm/
+xcuserdata/
+DerivedData/
+
+# Agent-local settings
+.claude/settings.local.json
