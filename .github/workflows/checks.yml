@@ -1,0 +1,41 @@
+name: Checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint Swift Sources
+    runs-on: macos-26
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Lint Sources And Tests
+        run: xcrun swift-format lint --strict --recursive Sources Tests Package.swift
+
+  test:
+    name: Test And Coverage
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Show Toolchain Versions
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          swift --version
+
+      - name: Run Tests With Coverage Gate
+        run: Scripts/coverage.sh
+
+      - name: Build Release Configuration
+        run: swift build -c release

@@ -4,6 +4,22 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:40 CET, github actions ci and releases)
+
+- added `.github/workflows/checks.yml`, a reusable workflow with strict swift-format lint,
+  tests with the coverage gate, and a release build, called by both other workflows
+- added `build.yml` for `develop` and `feature/**`, publishing a `v<VERSION>-pre.<run>`
+  prerelease after each passing push to `develop`
+- added `release.yml`, which validates pull requests into `main` and publishes `v<VERSION>`
+  after the merge, with notes listing the commits since the previous release
+- `Scripts/coverage.sh` now fails when any region or line is missed
+- documented the workflows and the release process in `AGENTS.md` and `README.md`
+- rationale: release through github actions like the maintainer's token-torch and
+  senor-particle projects, keeping their `v` tag prefix and immutable-tag rule while
+  dropping the app-specific signing, notarization, and sparkle steps; the checks live in
+  one reusable workflow instead of being duplicated
+- version remains 0.5.0: ci, scripts, and documentation only; 0.5.0 is not yet released
+
 ### 2026-12-02 (v0.5.0, 08:38 CET, swift-format pass)
 
 - formatted `Sources/`, `Tests/`, and `Package.swift` with `swift format` under the

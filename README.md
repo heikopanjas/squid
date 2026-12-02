@@ -110,12 +110,15 @@ The `Squid` library product includes all modules.
 ```bash
 swift build             # build
 swift test              # run all tests
-Scripts/coverage.sh     # run tests and report line and region coverage
+Scripts/coverage.sh     # run tests and enforce 100% line and region coverage
+swift format lint --strict --recursive Sources Tests Package.swift
 ```
 
-Work happens on the `develop` branch; `main` is reserved for releases. Contributor and
-coding-agent conventions are in [`AGENTS.md`](AGENTS.md), and the change history is in
-[`UPDATES.md`](UPDATES.md).
+Work happens on the `develop` branch; `main` is reserved for releases. GitHub Actions lints
+and tests every push and pull request, publishes a prerelease for each push to `develop`,
+and publishes a release when `develop` is merged into `main`. Contributor and coding-agent
+conventions, including the release process, are in [`AGENTS.md`](AGENTS.md), and the change
+history is in [`UPDATES.md`](UPDATES.md).
 
 ## License
 

@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-02 08:28 CET (v0.5.0)
+**Last updated:** 2026-12-02 08:40 CET (v0.5.0)
 
 <!-- {preamble} -->
 
@@ -47,6 +47,7 @@ support guarantees.
 - **Version Control:** Git (initialized 2026-08-28); remote `origin` is
   `git@github.com:heikopanjas/squid.git`. `develop` is the default branch and receives all
   day-to-day commits and pushes; the remote-only `main` branch is reserved for releases
+  (see CI and Releases below)
 - **License:** MIT (see `LICENSE`)
 
 ## Session Protocol
@@ -279,9 +280,11 @@ testing, and concurrency skills) live in `.claude/skills/`.
   result to a local `let` first, then `#expect` the local
 - Run with `swift test`
 - **Coverage goal: 100% line and region coverage across every `Sources/` target — achieved as
-  of v0.2.0** and held through v0.4.0 (88 source files, 894 regions, 2488 lines, 396 tests),
-  tracked with `Scripts/coverage.sh` (wraps `swift test --enable-code-coverage` +
-  `xcrun llvm-cov report`).
+  of v0.2.0** and held through v0.5.0 (88 source files, 894 regions, 2507 lines after the
+  v0.5.0 formatting pass), tracked with `Scripts/coverage.sh` (wraps
+  `swift test --enable-code-coverage` + `xcrun llvm-cov report` over every `.xctest` bundle).
+  The script exits non-zero when the TOTAL row reports any missed region or line, so CI
+  enforces the gate.
   Region coverage is the stricter of the two metrics and the one to watch — a line with an
   uncovered branch still reports as a covered line. Unreachable defensive code should not be
   covered by contrived tests; prefer making the impossible state unrepresentable, or leave the
@@ -312,7 +315,39 @@ Documentation lives next to what it describes: API docs in the source, architect
 Load the `swift-coding-conventions` skill before writing, reviewing, or refactoring Swift code.
 Load the `swift-build-commands` skill when building or running the project.
 
+Formatting follows `.swift-format` and is enforced by CI. Before asking for a commit, run
+`swift format format --in-place --recursive Sources Tests Package.swift`, then confirm
+`swift format lint --strict --recursive Sources Tests Package.swift` reports nothing.
+
 <!-- {integration} -->
+
+## CI and Releases
+
+GitHub Actions workflows live in `.github/workflows/`:
+
+- `checks.yml` is a reusable workflow (`workflow_call`) with two jobs on `macos-26`: strict
+  `swift-format` lint, and `Scripts/coverage.sh` (tests plus the 100% coverage gate) followed
+  by a release-configuration build. Both other workflows call it, so checks are defined once
+- `build.yml` runs the checks on pushes and pull requests for `develop` and `feature/**`.
+  After a push to `develop` passes, it publishes a GitHub prerelease tagged
+  `v<VERSION>-pre.<run number>`, with notes listing the commits since the last release. It
+  skips the prerelease with a notice when `v<VERSION>` is already released, because such a
+  prerelease would sort before the existing release
+- `release.yml` runs the checks on pull requests into `main` and validates that
+  `v<VERSION>` is not yet tagged. After a merge to `main`, it publishes release
+  `v<VERSION>` targeting the merge commit, with notes listing the commits since the
+  previous release. A rerun is safe only when the existing tag points at the same commit
+
+Release process:
+
+1. On `develop`, set `VERSION` to the release version (see Semantic Versioning) and log it
+   in `UPDATES.md`
+2. Open a pull request from `develop` into `main`; the release workflow validates it
+3. Merge it; the workflow tags and publishes `v<VERSION>`, which SwiftPM consumers resolve
+
+Release tags use the `v` prefix, matching the maintainer's other repositories; SwiftPM
+accepts it. Published tags are immutable — never move, delete, or reuse one; a fix after a
+release needs a new version. Agents never push to `main` or create release tags by hand.
 
 ## Commit Protocol
 

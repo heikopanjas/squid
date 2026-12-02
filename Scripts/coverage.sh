@@ -18,6 +18,17 @@ for BUNDLE in "$BIN"/*.xctest; do
   OBJECTS+=(-object "$BUNDLE/Contents/MacOS/$(basename "$BUNDLE" .xctest)")
 done
 
-xcrun llvm-cov report "${OBJECTS[@]}" \
+REPORT=$(xcrun llvm-cov report "${OBJECTS[@]}" \
   -instr-profile="$PROFDATA" \
-  -ignore-filename-regex=".build|Tests"
+  -ignore-filename-regex=".build|Tests")
+echo "$REPORT"
+
+# Enforce the gate: the TOTAL row must show no missed regions ($3) or lines ($9).
+echo "$REPORT" | awk '
+  $1 == "TOTAL" { found = 1; if ($3 != 0 || $9 != 0) missed = 1 }
+  END {
+    if (found == 0 || missed == 1) {
+      print "error: line and region coverage must be 100%" > "/dev/stderr"
+      exit 1
+    }
+  }'
