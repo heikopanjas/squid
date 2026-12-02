@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-02 08:40 CET (v0.5.0)
+**Last updated:** 2026-12-02 08:59 CET (v0.5.0)
 
 <!-- {preamble} -->
 
@@ -344,6 +344,14 @@ Release process:
    in `UPDATES.md`
 2. Open a pull request from `develop` into `main`; the release workflow validates it
 3. Merge it; the workflow tags and publishes `v<VERSION>`, which SwiftPM consumers resolve
+4. **Post-release bump (agent's job, not the maintainer's):** before every commit on
+   `develop`, run `git fetch --tags origin` and check whether `v<VERSION>` exists. If it
+   does, that commit must also bump `VERSION`, even when it only changes documentation or CI.
+   Choose PATCH, MINOR, or MAJOR with the `semantic-versioning` skill from what the commit
+   changes, and log the bump in `UPDATES.md`. The first such commit after a release also
+   updates the `README.md` installation snippet to
+   `.upToNextMinor(from: "<released version>")` (or `.upToNextMajor` from 1.0 on). This
+   keeps `VERSION` ahead of the latest release, so `develop` prereleases resume
 
 Release tags use the `v` prefix, matching the maintainer's other repositories; SwiftPM
 accepts it. Published tags are immutable — never move, delete, or reuse one; a fix after a

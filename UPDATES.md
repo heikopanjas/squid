@@ -4,6 +4,18 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:59 CET, post-release version bump rule)
+
+- added a post-release step to the `AGENTS.md` release process: before every commit on
+  `develop`, the agent checks whether `v<VERSION>` is already tagged and, if so, bumps
+  `VERSION` in that commit using the `semantic-versioning` skill, even for documentation-
+  or ci-only changes
+- the first commit after a release also switches the readme installation snippet from
+  the `develop` branch to the released version
+- rationale: the maintainer should not have to remember the bump; without it, `VERSION`
+  stays equal to the released tag and `develop` prereleases are skipped
+- version remains 0.5.0: `v0.5.0` is not released yet, so no bump is due
+
 ### 2026-12-02 (v0.5.0, 08:40 CET, github actions ci and releases)
 
 - added `.github/workflows/checks.yml`, a reusable workflow with strict swift-format lint,
