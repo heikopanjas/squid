@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-02 07:13 CET (v0.4.0)
+**Last updated:** 2026-12-02 07:14 CET (v0.4.0)
 
 <!-- {preamble} -->
 
@@ -72,9 +72,9 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 1. `AGENTS.md` (this file - primary instructions and single source of truth)
 2. Agent-specific reference file (if present - points back to AGENTS.md)
 
-Repository skills for session initialization live in `.codex/skills/init-session/`.
-Commit, update-log, and versioning skills live in `.agents/skills/` so Codex can
-load the project's existing workflow conventions.
+The session initialization command lives in `.claude/commands/init-session.md`.
+Repository skills (commit, update-log, versioning, and the Swift build, coding,
+testing, and concurrency skills) live in `.claude/skills/`.
 
 ### Update Protocol (CRITICAL)
 

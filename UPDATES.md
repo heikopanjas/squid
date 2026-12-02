@@ -4,6 +4,14 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.4.0, 07:14 CET, skill location references)
+
+- pointed `AGENTS.md` at `.claude/commands/init-session.md` and `.claude/skills/` instead
+  of the removed `.codex/skills/` and `.agents/skills/` directories
+- rationale: the duplicate codex and agents skill copies were deleted, so the old paths
+  sent agents to files that no longer exist
+- version remains 0.4.0: documentation only, with no code changes
+
 ### 2026-12-02 (v0.4.0, 07:13 CET, repository ignore and attribute files)
 
 - added a project-specific `.gitignore` covering `.DS_Store`, `.build/`, `.swiftpm/`,
