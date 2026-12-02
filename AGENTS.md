@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-02 08:09 CET (v0.5.0)
+**Last updated:** 2026-12-02 08:15 CET (v0.5.0)
 
 <!-- {preamble} -->
 
@@ -44,7 +44,8 @@ steps; its dated dependency observations are not platform support guarantees.
 - **Version:** tracked in `VERSION` at the repo root (see Semantic Versioning below)
 - **Testing:** swift-testing, one test target per source target (8 of each as of v0.2.0) — see
   Testing below
-- **Version Control:** Git (initialized 2026-08-28)
+- **Version Control:** Git (initialized 2026-08-28); remote `origin` is
+  `git@github.com:heikopanjas/squid.git`, default branch `develop` (`main` also exists)
 - **License:** not yet specified
 
 ## Session Protocol

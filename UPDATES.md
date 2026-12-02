@@ -4,6 +4,15 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:15 CET, github remote and develop branch)
+
+- added the github remote `origin` and made `develop` the default branch; `main` also
+  exists on the remote
+- recorded both in the `AGENTS.md` technology stack
+- rationale: the project now has a shared remote, and agents need to know which branch
+  work targets
+- version remains 0.5.0: repository setup only, with no code changes
+
 ### 2026-12-02 (v0.5.0, 08:09 CET, coverage script per-target test bundles)
 
 - `Scripts/coverage.sh` now passes every `.xctest` bundle in the bin path to `llvm-cov`
