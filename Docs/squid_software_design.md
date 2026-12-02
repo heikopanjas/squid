@@ -1,0 +1,942 @@
+# Squid Software Design
+
+**Structured document engine for org-mode and Markdown**
+
+**Planned extension: verbatim general text and source code with optional LSP analysis**
+
+*Author: Heiko*
+
+---
+
+## Overview
+
+Squid is a Swift 6 structured-document engine for transforming org-mode and Markdown documents into internal representations that can power a highly customizable editor.
+
+The planned extension brings general text and standalone source code into the same document-processing architecture. General text remains verbatim; source code gains optional language analysis through the Language Server Protocol (LSP). These capabilities are design targets and are not implemented in v0.4.0. The extension concerns the reusable engine; a native editing surface remains separate work.
+
+Squid is intended to provide the shared document and editing foundation for terminal and graphical editors. Both frontends should use the same source storage, editing operations, and analysis while maintaining their own input handling and layout. The staged delivery plan is in [Shared Editor Implementation Plan](#shared-editor-implementation-plan).
+
+Squid is not merely a Markdown editor, an org-mode clone, or a graph-note application. Its central purpose is to provide a document engine with:
+
+- loss-preserving parsing
+- normalized document semantics
+- precise typography
+- rich font and spacing control
+- cross-document linking
+- referenceable fragments
+- quoted inclusions
+- future editor integration
+
+The guiding separation is:
+
+```text
+source syntax ≠ document meaning ≠ visual appearance
+```
+
+A heading in the source document should not imply a fixed font, size, weight, or spacing. The document model should describe that something is a heading; the style and layout layers decide how it is rendered.
+
+## Core Architecture
+
+The org-mode and Markdown processing pipeline is:
+
+```text
+Source text
+  ↓
+Format-specific parser
+  ↓
+Loss-preserving syntax tree
+  ↓
+Normalized semantic document model
+  ↓
+Style / typography engine
+  ↓
+Editor / renderer
+```
+
+The major layers are:
+
+- Parser
+- Syntax AST
+- Semantic AST
+- Style engine
+- Document index
+- Reference graph
+- Editor model
+- Renderer
+
+Squid should remain format-aware without being format-bound. org-mode and Markdown are input/source formats, but the editor should operate on Squid's internal document model.
+
+The planned shared architecture retains an authoritative source document before deriving format-specific representations:
+
+```text
+Source document: exact text, format/language identity, URI, revision
+  ├─ Org / Markdown → loss-preserving syntax tree → normalized Document
+  ├─ General text   → verbatim content           → normalized Document
+  └─ Source code    → whole-file code content    → normalized Document
+                   → optional language server  → source-range annotations
+
+Document + available annotations → style engine → editor / renderer
+```
+
+Language-server results enrich the document asynchronously. They do not replace the source text or require every supported language to produce a local syntax tree. Content remains usable when analysis is unavailable.
+
+## Swift Package Layout
+
+A possible Swift package structure:
+
+```text
+Squid/
+  Sources/
+    SquidCore/
+      Document.swift
+      Block.swift
+      Inline.swift
+      SourceSpan.swift
+
+    SquidOrg/
+      OrgParser.swift
+      OrgSyntax.swift
+
+    SquidMarkdown/
+      MarkdownParser.swift
+      MarkdownSyntax.swift
+
+    SquidNormalize/
+      Normalizer.swift
+
+    SquidStyle/
+      StyleRule.swift
+      TextStyle.swift
+      BlockStyle.swift
+
+    SquidIndex/
+      DocumentIndex.swift
+      DocumentLink.swift
+
+    SquidReferences/
+      FragmentID.swift
+      QuotedReference.swift
+      ReferenceTarget.swift
+
+    SquidEditor/
+      EditorModel.swift
+```
+
+This keeps parsing, semantics, typography, indexing, references, and editor behavior separate.
+
+The extension proposes an optional `SquidLSP` module for language-server communication and lifecycle management. It consumes shared source and analysis models from `SquidCore`; the core must remain independent of LSP transport, server processes, and language-specific tooling. This module is not yet declared in `Package.swift`. The existing parser, normalization, style, index, reference, and editor boundaries remain in place.
+
+## Two-Layer AST Design
+
+Squid should keep source representation separate from normalized meaning. Org-mode and Markdown use the two AST layers below. General text and source code share the source-document foundation without requiring a format-specific syntax tree.
+
+### Shared source document (planned)
+
+A source document owns exact source text, format identity, optional programming-language identity, document URI, and revision. It is the authority for source extraction, analysis requests, and future rewriting. Existing syntax trees should be associated with the source revision they describe.
+
+Preserve tabs, blank lines, trailing spaces, and original line terminators. The semantic model is a derived projection: existing org-mode and Markdown normalization changes line endings and drops blank-line trivia, so it cannot reconstruct the original source. Language servers must receive the original source rather than normalized text. This design operates on decoded text; file encoding and binary-file support are outside this extension.
+
+### Loss-preserving syntax tree
+
+The first layer is format-specific and should preserve the original source as much as practical.
+
+Examples:
+
+```text
+OrgSyntaxTree
+MarkdownSyntaxTree
+```
+
+This layer should keep:
+
+- exact source ranges
+- raw text
+- whitespace and trivia where relevant
+- comments
+- org drawers
+- Markdown fence info strings
+- heading markers
+- metadata syntax
+- source-specific constructs
+
+This layer is necessary for round-tripping, diagnostics, editor features, and safe rewriting.
+
+### Normalized semantic AST
+
+The second layer is Squid's normalized document model.
+
+Example:
+
+```swift
+public struct Document: Sendable, Equatable {
+    public var metadata: Metadata
+    public var blocks: [Block]
+}
+```
+
+Core block model:
+
+```swift
+public enum Block: Sendable, Equatable {
+    case heading(Heading)
+    case paragraph([Inline])
+    case list(ListBlock)
+    case codeBlock(CodeBlock)
+    case quote([Block])
+    case table(Table)
+    case thematicBreak
+    case raw(RawBlock)
+}
+```
+
+Inline model:
+
+```swift
+public enum Inline: Sendable, Equatable {
+    case text(String)
+    case emphasis([Inline])
+    case strong([Inline])
+    case code(String)
+    case link(Link)
+    case image(Image)
+    case lineBreak
+    case raw(RawInline)
+}
+```
+
+The semantic AST should be suitable for analysis, rendering, indexing, and editor operations.
+
+### Verbatim content and analysis annotations (planned)
+
+General text needs an explicit verbatim content representation that retains whitespace and line layout. Do not infer headings, links, lists, emphasis, or prose paragraphs from it. Keep its content exact rather than applying the existing prose normalization rules.
+
+Standalone source code can initially project into one `CodeBlock` containing the complete file and language identity. Preserve its whitespace and keep the original source document available regardless of any normalization used for presentation. This reuses the existing code-content model without inventing a universal programming-language AST.
+
+Represent document symbols, token classifications, and analysis diagnostics as optional annotations over source ranges, associated with a source revision. Symbols may form an outline and expose declaration regions; functions and classes do not need to become prose blocks. LSP document symbols and semantic tokens are selected analysis results, not a complete loss-preserving syntax tree. A local parser may be added later where complete syntax or offline analysis is required.
+
+## Source Locations
+
+Use explicit, serializable source locations instead of relying only on `String.Index`.
+
+```swift
+public struct SourceLocation: Sendable, Equatable {
+    public let utf8Offset: Int
+    public let line: Int
+    public let column: Int
+}
+
+public struct SourceSpan: Sendable, Equatable {
+    public let start: SourceLocation
+    public let end: SourceLocation
+}
+```
+
+This helps with:
+
+- diagnostics
+- testing
+- indexing
+- editor selections
+- persistence
+- debugging
+- source-to-AST mapping
+
+### External position mapping (planned)
+
+Squid's scanner currently uses UTF-8 byte offsets, one-based lines, and one-based grapheme-cluster columns. LSP positions use zero-based lines and offsets in a negotiated encoding, with UTF-16 as the default. These columns cannot be copied directly into `SourceLocation`. See the [LSP position specification](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/types/position.md).
+
+A reusable position map must convert between external positions and canonical source byte ranges for the exact source revision. Handle UTF-8 and UTF-16, emoji, combining characters, CRLF/CR/LF, and end-of-file positions. External ranges can end inside a grapheme cluster; preserve their byte boundaries rather than silently rounding them to Swift `Character` boundaries. Adapters must account for the current source-slicing helpers' character-boundary restriction.
+
+Build the line index once per source snapshot and reuse it across analysis results. Avoid rescanning the entire file separately for each symbol, token, or diagnostic.
+
+## Swift 6 Design Choices
+
+Squid should use mostly value types:
+
+- `struct`
+- `enum`
+- `Sendable`
+- `Equatable`
+
+Public AST nodes should behave predictably and preferably be immutable or value-semantic.
+
+Prefer enums over protocol-heavy node hierarchies:
+
+```swift
+public enum Block: Sendable, Equatable {
+    case heading(Heading)
+    case paragraph(Paragraph)
+}
+```
+
+Avoid unnecessary existential node protocols such as:
+
+```swift
+protocol BlockNode {}
+```
+
+unless there is a clear need.
+
+Parser internals may use mutable state, but the produced AST should be safe to pass around, compare, cache, and analyze.
+
+## Parser Architecture
+
+Start with hand-written parsers rather than parser combinators.
+
+Reasons:
+
+- org-mode is irregular
+- recursive document structures are easier to debug manually
+- Swift parser combinators can become allocation-heavy
+- complex generic parser combinators may hurt compile times
+- diagnostics are easier to control in handwritten parsers
+
+A parser protocol could be:
+
+```swift
+public protocol Parser {
+    associatedtype Output
+
+    func parse(_ source: String) throws -> Output
+}
+```
+
+Concrete parsers can use mutable scanner types internally.
+
+### Optional LSP analysis (planned)
+
+Keep the handwritten org-mode and Markdown parsers. Programming-language analysis can be delegated to external language servers through `SquidLSP`, avoiding a separate parser implementation for every language. LSP standardizes language-service requests and responses; it does not standardize full syntax-tree export. See the [LSP overview](https://microsoft.github.io/language-server-protocol/) and [protocol specification](https://github.com/Microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.17/specification.md).
+
+The initial integration covers:
+
+- JSON-RPC transport, initialization, capability negotiation, and shutdown
+- caller-provided server executable, workspace root, and configuration
+- document open/change/close synchronization, supporting full or incremental updates according to server capabilities
+- document symbols for outlines, semantic tokens for classification, and diagnostics
+- asynchronous requests, cancellation, and server-failure handling
+
+Request only supported features. Accept hierarchical `DocumentSymbol` results or flat `SymbolInformation` results without inferring a hierarchy from the latter's ranges or container names. Token classifications are optional and need not cover every source character. See the [document symbols specification](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/language/documentSymbol.md) and [semantic tokens specification](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/language/semanticTokens.md).
+
+Server startup, unavailable capabilities, malformed source, and analysis failure must not prevent access to preserved text. Completion, formatting, refactoring, and a native editing surface are outside the initial analysis scope.
+
+### Analysis revisions (planned)
+
+Associate analysis with the document URI and source revision it describes. Capture the revision when dispatching a request and prevent a late response for an older revision from replacing current annotations. Use diagnostic versions when supplied by the server; unversioned notifications require lifecycle-aware handling rather than an assumption that they describe the latest snapshot.
+
+Source replacement invalidates affected analysis and position maps. Preserve the source independently of analysis caches, and expose unavailable or stale analysis explicitly. Restarting a server requires synchronizing the current source again before accepting fresh analysis.
+
+## org-mode Scope
+
+org-mode is the harder input format.
+
+Important org-specific constructs include:
+
+- headings
+- TODO keywords
+- tags
+- planning lines
+- property drawers
+- drawers
+- source/code blocks
+- metadata keywords
+- links
+- tables
+- timestamps
+- clock entries
+- Babel-related blocks
+
+Do not implement all of org-mode at once.
+
+**Initial subset:**
+
+- headings
+- paragraphs
+- lists
+- code blocks
+- metadata
+- links
+- property drawers
+
+**Later subset:**
+
+- tables
+- timestamps
+- clock entries
+- macros
+- LaTeX fragments
+- Babel execution metadata
+- dynamic blocks
+
+## Markdown Scope
+
+Markdown support should normalize into the same semantic AST where possible, while preserving Markdown-specific source details in the syntax tree.
+
+Important Markdown constructs:
+
+- ATX headings
+- Setext headings
+- paragraphs
+- emphasis
+- strong emphasis
+- inline code
+- fenced code blocks
+- indented code blocks
+- block quotes
+- lists
+- links
+- images
+- thematic breaks
+- tables, if a table extension is supported
+- front matter, if supported
+
+Markdown extensions should be modeled explicitly rather than hidden inside generic raw strings whenever they are important to editor behavior.
+
+## Typography and Style Engine
+
+Typography is a first-class concern.
+
+The semantic document model must not hardcode visual choices. Styling should be user data, not application policy.
+
+Example text style:
+
+```swift
+public struct TextStyle: Sendable, Equatable {
+    public var fontFamily: String
+    public var fontSize: Double
+    public var fontWeight: FontWeight
+    public var lineHeight: LineHeight
+    public var tracking: Double
+    public var paragraphSpacingBefore: Double
+    public var paragraphSpacingAfter: Double
+}
+```
+
+Example selectors:
+
+```swift
+public enum StyleSelector: Sendable, Hashable {
+    case document
+    case paragraph
+    case heading(level: Int)
+    case codeBlock
+    case inlineCode
+    case quote
+    case list(depth: Int)
+    case orgTodoKeyword(String)
+    case orgPropertyDrawer
+}
+```
+
+Example style rule:
+
+```swift
+public struct StyleRule: Sendable, Equatable {
+    public var selector: StyleSelector
+    public var textStyle: TextStyle
+    public var blockStyle: BlockStyle
+}
+```
+
+The core principle:
+
+```text
+Same document. Different presentations. No document rewrite required.
+```
+
+For the planned extension, verbatim text receives user-controlled typography and source-code token classifications can select theme rules. Language servers describe token roles; they must not decide fonts, colors, weight, or spacing. Analysis changes presentation annotations without rewriting source content.
+
+## Rendering Direction
+
+Avoid making this the main architecture:
+
+```text
+AST → HTML → WebView → CSS
+```
+
+That route can be flexible, but it risks losing precise native editor control.
+
+The planned frontend boundary is:
+
+```text
+Terminal input adapter ─┐
+                       ├─ Shared commands → editing session → source changes
+Graphical input adapter┘                              ↓
+                                      parsing / normalization / analysis
+                                                     ↓
+                                      presentation with source mappings
+                                           ├─ Terminal layout / renderer
+                                           └─ Graphical layout / renderer
+```
+
+Share document meaning, editing behavior, source mappings, and style resolution. Each frontend owns viewport geometry, wrapping, hit testing, and conversion between display coordinates and logical positions. A terminal display cell, a graphical glyph position, and a source column are different coordinates. Terminal widths need explicit treatment of tabs, combining characters, wide characters, emoji, and terminal capabilities; Unicode's width property alone is insufficient. See [Unicode terminal-width guidance](https://www.unicode.org/reports/tr11/).
+
+Keep key bindings, escape-sequence decoding, native input composition, clipboard access, mouse events, and accessibility in frontend adapters. Input adapters translate interactions into shared editing commands; rendering adapters consume immutable presentation snapshots and map display locations back to source positions. Fonts and precise spacing remain available to graphical themes; terminal themes select supported attributes and cell-based layout without rewriting content.
+
+The macOS graphical backend can use:
+
+```text
+Squid AST
+  ↓
+Style engine
+  ↓
+AttributedString / NSAttributedString
+  ↓
+TextKit 2 or custom layout
+```
+
+This keeps control over:
+
+- fonts
+- line height
+- paragraph spacing
+- selection
+- editing behavior
+- native input handling
+- layout precision
+
+## Cross-Document Links
+
+Squid should support links between documents, without imposing org-roam, zettelkasten, daily notes, or graph-first workflows.
+
+The requirement is:
+
+```text
+Documents can link to other documents.
+Squid understands those links structurally.
+```
+
+Example model:
+
+```swift
+public struct DocumentID: Sendable, Hashable {
+    public let rawValue: String
+}
+
+public struct DocumentLink: Sendable, Equatable {
+    public var source: DocumentID
+    public var target: LinkTarget
+    public var label: String?
+    public var span: SourceSpan
+}
+
+public enum LinkTarget: Sendable, Equatable {
+    case document(DocumentID)
+    case path(String)
+    case url(URL)
+    case unresolved(String)
+}
+```
+
+Markdown example:
+
+```markdown
+[Design Notes](design.md)
+```
+
+org-mode example:
+
+```org
+[[design.org][Design Notes]]
+```
+
+Document index:
+
+```swift
+public struct DocumentIndex: Sendable {
+    public var documentsByID: [DocumentID: DocumentSummary]
+    public var linksBySource: [DocumentID: [DocumentLink]]
+    public var linksByTarget: [DocumentID: [DocumentLink]]
+}
+```
+
+This enables:
+
+- opening linked documents
+- showing backlinks
+- detecting broken links
+- renaming or moving documents safely
+
+General text and source files should participate in document identity and indexing through the same shared source-document model. Do not infer document links from arbitrary text or treat programming-language symbol references as Markdown/org links. Richer code navigation can later use additional LSP capabilities and its own normalized relationships. The current index types are data structures; automatic indexing and resolution still require implementation.
+
+## Referenceable Fragments and Quoted Inclusions
+
+Squid should distinguish:
+
+```text
+document structure ≠ reference model ≠ rendered quotation
+```
+
+A paragraph, heading, list item, quote, table, or code block may be referenceable, but "block" should not become the universal content primitive.
+
+This avoids forcing the editor into a Roam-style nested-block model and preserves typographic integrity.
+
+The key distinction is:
+
+```text
+Blocks are layout/document units.
+Fragments are addressable semantic regions.
+Quotes are rendered references to those regions.
+```
+
+For the planned extension, verbatim text ranges and LSP symbol regions can also be referenced or quoted. Extract quotations from authoritative source ranges so code indentation and line layout survive. The [LSP document symbol model](https://github.com/microsoft/language-server-protocol/blob/gh-pages/_specifications/lsp/3.18/language/documentSymbol.md) supplies declaration and selection ranges, but neither ranges nor symbol names guarantee durable identity across edits.
+
+Keep temporary navigation locations separate from persistent `FragmentID` values. Durable code-fragment references need an identity and reconciliation policy before automatic updates can be promised; moved, renamed, or deleted symbols must not silently retarget a quotation. The current reference types provide model concepts, while resolution and durable identity reconciliation remain implementation work.
+
+Example fragment identity:
+
+```swift
+public struct FragmentID: Sendable, Hashable {
+    public let rawValue: String
+}
+```
+
+Reference targets:
+
+```swift
+public enum ReferenceTarget: Sendable, Equatable {
+    case document(DocumentID)
+    case section(DocumentID, HeadingID)
+    case fragment(DocumentID, FragmentID)
+    case url(URL)
+    case unresolved(String)
+}
+```
+
+Quoted inclusions:
+
+```swift
+public struct QuotedReference: Sendable, Equatable {
+    public var target: ReferenceTarget
+    public var displayMode: QuoteDisplayMode
+    public var citation: CitationStyle?
+    public var span: SourceSpan
+}
+
+public enum QuoteDisplayMode: Sendable, Equatable {
+    case inline
+    case blockQuote
+    case excerpt(maxLength: Int?)
+    case full
+}
+```
+
+Possible future source syntax:
+
+```markdown
+> ![[Design Notes#Typography]]
+```
+
+```org
+#+QUOTE: [[Design Notes#Typography]]
+```
+
+Possible behavior:
+
+- reference another document
+- quote a section
+- embed an excerpt
+- show backlinks
+- navigate to source
+- update quoted content when source changes
+- detect broken references
+
+This gives Squid some Roam-like reuse capability without making block references the foundation of the editor.
+
+## Comparison to Roam-like Systems
+
+Squid can support Roam-like features, but it should not be designed as a Roam clone.
+
+Roam-style systems are typically:
+
+```text
+graph-first outliners
+```
+
+Squid should be:
+
+```text
+structured-document-first, typography-aware, source-preserving
+```
+
+Roam-like features that Squid may support later:
+
+- backlinks
+- linked references
+- unlinked mentions
+- referenceable fragments
+- quoted inclusions
+- document graph navigation
+- search-based query views
+
+But Squid should avoid making "everything is a block" the core model.
+
+## Product Identity
+
+Squid is best described as:
+
+> A Swift 6 structured-document engine for org-mode and Markdown, with loss-preserving parsing, normalized semantics, precise typography, cross-document linking, referenceable fragments, and quoted inclusions.
+
+The planned general-text and source-code extension broadens the input formats while retaining that identity. Verbatim source and optional LSP annotations make code navigable and referenceable without requiring Squid to implement compiler semantics for every language.
+
+Its strongest differentiator is not graph-based knowledge management alone. Its differentiator is the combination of:
+
+- plain-text source formats
+- semantic parsing
+- source fidelity
+- precise typography
+- native rendering potential
+- user-controlled style rules
+- structural document links
+- referenceable fragments
+
+## Non-Goals
+
+Squid should not initially try to be:
+
+- a complete org-mode implementation
+- a complete Markdown ecosystem implementation
+- an org-roam clone
+- a Roam clone
+- a WebView-first Markdown previewer
+- a fully opinionated writing environment
+- a graph-first knowledge-management product
+- a compiler or a complete programming-language AST for every source language
+- an IDE feature suite as part of the initial LSP analysis extension
+
+These may influence features, but they should not define the core architecture.
+
+## Initial Implementation Phases
+
+### Phase 1: Core model
+
+- `SourceLocation`
+- `SourceSpan`
+- `Document`
+- `Block`
+- `Inline`
+- basic metadata
+- basic diagnostics
+
+### Phase 2: Minimal parsers
+
+- org headings
+- org paragraphs
+- org links
+- org source blocks
+- Markdown headings
+- Markdown paragraphs
+- Markdown links
+- Markdown fenced code blocks
+
+### Phase 3: Normalization
+
+- convert org syntax tree to Squid semantic AST
+- convert Markdown syntax tree to Squid semantic AST
+- preserve source spans
+- preserve raw nodes where needed
+
+### Phase 4: Style engine
+
+- style selectors
+- text styles
+- block styles
+- style resolution
+- conversion to `AttributedString` or `NSAttributedString`
+
+### Phase 5: Document index
+
+- document identity
+- document summaries
+- outgoing links
+- backlinks
+- broken links
+
+### Phase 6: References and quotes
+
+- fragment IDs
+- section IDs
+- quoted references
+- quote display modes
+- reference resolution
+
+### Phase 7: Editor integration
+
+- editing model
+- selection mapping
+- source-to-AST synchronization
+- incremental parsing strategy
+- renderer integration
+
+The concrete delivery sequence for this phase and the text/code extension is defined in [Shared Editor Implementation Plan](#shared-editor-implementation-plan). `EditorModel` currently holds data; it does not implement these editing capabilities.
+
+### Planned extension: General text and source code
+
+This engine extension can proceed independently of the native editor integration in Phase 7:
+
+1. Introduce shared source documents with exact text, identity, URI, and revision; add verbatim text and whole-file code projections.
+2. Add reusable source-position maps and revision-associated annotation models.
+3. Implement the optional `SquidLSP` module with document synchronization, symbols, semantic tokens, and diagnostics.
+4. Connect available analysis to typography, indexing, and temporary referenceable regions. Define durable fragment reconciliation before supporting persistent symbol quotations across revisions.
+
+Each new source target needs a matching test target under the existing coverage gate. Acceptance scenarios include:
+
+- exact source round trips for empty files, tabs, blank lines, trailing spaces, mixed line endings, and missing final newlines
+- general text containing org/Markdown markers remains verbatim
+- Unicode and line-ending position conversions, including external ranges within grapheme clusters
+- full and incremental synchronization, delayed responses, revision invalidation, and server restart
+- unsupported capabilities, flat and hierarchical symbols, partial token coverage, malformed code, and server failure
+- quotation extraction preserves code layout and stale symbol ranges do not become current reference targets
+
+Use deterministic fake-server tests for protocol and lifecycle behavior, complemented by integration checks against a configured real server. The extension does not change the existing org-mode and Markdown parsing contracts.
+
+## Shared Editor Implementation Plan
+
+This plan delivers a reusable editing engine, a terminal proof on macOS and Linux, and a graphical proof on macOS. Swift remains the proposed implementation language. Linux graphical integration is a later adapter milestone; it must not require changing the shared engine. These are planned deliverables, not claims of current support.
+
+The proposed defaults are to validate Swift before considering a migration and to establish the Linux engine/terminal path before a Linux GUI. They are planning assumptions; the language comparison below records when an alternative could become appropriate.
+
+Future cross-machine frontend/backend communication must remain possible. End-to-end editing latency, tail latency, CPU, and memory use drive transport selection; a library's maximum message throughput is not sufficient evidence of editor performance. Local delivery comes first, but session interfaces must be asynchronous and serializable from the outset.
+
+### Language and platform direction
+
+Swift is supported on Linux with official toolchains and containers, [Swift Package Manager](https://www.swift.org/install/linux/), [Foundation](https://github.com/swiftlang/swift-corelibs-foundation), and [Swift Testing](https://github.com/swiftlang/swift-testing). Squid's current source targets do not import UI frameworks. The manifest's `.macOS(.v14)` entry sets the Apple deployment minimum; it does not itself prohibit Linux builds. Linux compatibility must nevertheless be established by compiling and running the actual package and tests there.
+
+| Language | Assessment for Squid |
+|---|---|
+| Swift | Proposed default: preserve existing parsers, models, and tests; validate Linux behavior and distribution first. |
+| Rust | Strong alternative if measured portability, deployment, or integration requirements justify a rewrite. Its ownership system provides compile-time memory-management checks; the existing Swift implementation would need porting, and a Swift graphical frontend would need an interoperability boundary. |
+| C++ | Consider when integration with a particular C++ UI or library stack becomes decisive. A rewrite introduces new ownership, Unicode, build, and API-design work; Linux support alone does not justify it. |
+| C | Useful for narrow platform interfaces and an eventual foreign-function interface. A full engine rewrite would require explicit memory ownership and replacements for Swift's value models and Unicode operations. |
+
+These are project tradeoffs, not comparative performance results. See [Rust ownership](https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html), [Rust FFI](https://doc.rust-lang.org/nomicon/ffi.html), and [Swift C/C++ interoperability](https://www.swift.org/documentation/cxx-interop/). A native dependency can be isolated behind an adapter without migrating the engine.
+
+Use native Linux builds for initial validation. The [Swift Static Linux SDK](https://www.swift.org/documentation/articles/static-linux-getting-started.html) is a later executable-distribution option: it requires a matching open-source toolchain and statically available dependencies, and does not support dynamic loading. Do not assume it solves packaging of a graphical toolkit or every Foundation/process API. Language-server executables remain separately configured dependencies.
+
+### Module and ownership boundaries
+
+- `SquidCore`: format-neutral source identity, revisions, byte ranges, annotations, and semantic document values; no frontend or LSP process dependency.
+- Proposed `SquidText`: indexed editable text storage, immutable snapshots, and coordinate conversion; depends only on `SquidCore`.
+- `SquidNormalize`: retain existing normalization and produce source mappings alongside semantic projections. Parser adapters stay in the format modules or integration layer.
+- `SquidStyle`: resolve user rules into presentation styles, including capability-appropriate terminal themes.
+- Proposed `SquidPresentation`: content runs, decorations, and source-to-presentation mappings; depends on `SquidCore` and `SquidStyle`, with no terminal or graphical geometry.
+- `SquidEditor`: coordinate editing sessions, commands, history, and view state above text storage and presentation; consume format analysis through an explicit adapter contract. Preserve `EditorModel` as a compatible data projection during migration.
+- `SquidIndex` / `SquidReferences`: consume current analysis for indexing, resolution, and reference updates. Proposed `SquidLSP` remains optional and supplies annotations through the same analysis boundary.
+- Frontend proofs live in separate example packages so AppKit dependencies never enter Linux engine builds. Each frontend owns its event loop, platform resources, layout, and rendering.
+
+A document session owns authoritative text, history, and the current revision. Each attached view owns its caret/selection, viewport, folds, and presentation mode. Serialize document mutations through one session owner; send immutable `Sendable` snapshots to background analysis and frontend adapters. Keep UI isolation in graphical adapters rather than applying `@MainActor` to the engine.
+
+### Process boundary and future network transport
+
+Keep the engine usable in-process and place process/network transport in an adapter above it. Define a versioned service contract using document/session IDs, canonical source byte ranges, expected revisions, transaction IDs, acknowledgements, incremental updates, and snapshot resynchronization. RPC request IDs correlate replies; transaction IDs separately prevent duplicate application after uncertain delivery. Shared-memory buffer handles and process pointers must never be required by the portable contract.
+
+The backend owns authoritative document state and serializes mutations. Frontends retain renderable content and pending commands, own layout and input composition, and receive updates asynchronously. Cursor hit testing, scrolling, and repaint must not wait for a synchronous RPC. The client design must allow immediate local feedback and reconciliation of pending edits; a network transport cannot eliminate network round-trip latency.
+
+Evaluate the following candidates before selecting a production transport:
+
+| Candidate | Purpose of the comparison |
+|---|---|
+| gRPC with Protocol Buffers | Baseline for typed cross-language services and bidirectional network streams; validate the complete implementation on Windows and reconcile its macOS deployment requirements. |
+| Framed TCP with Protocol Buffers | Simpler binary baseline to measure RPC-framework overhead; framing, correlation, bounded queues, and lifecycle handling remain implementation responsibilities. |
+| Zenoh with optional shared memory | Evaluate one messaging abstraction with network delivery and local payload optimization; validate C/Swift integration and the exact shared-memory feature/API version on all target platforms. |
+
+gRPC remains a candidate rather than being rejected because of SwiftNIO's Windows gaps. The protocol, its concrete runtime, and the engine language are separate choices. Avoid committing the core to any networking runtime before platform validation. See [gRPC performance guidance](https://grpc.io/docs/guides/performance/) and [Zenoh transport optimization](https://zenoh.io/blog/2026-08-17-zenoh-1.10/).
+
+Use persistent asynchronous sessions, incremental changes, and bounded queues. Keep bulk snapshot/annotation transfers from starving edit acknowledgements; test scheduling and flow control under simultaneous traffic. Separate RPC streams do not by themselves guarantee isolation when they share a connection. Shared memory is an optional local optimization for large buffers, with ordinary serialized network delivery available for the same content. Plain TCP/gRPC does not automatically acquire a shared-memory data path.
+
+Prototype the transports using the same transaction/update traces before building the full editing engine, then rerun measurements with the real engine. Measure acknowledgement latency at the 50th, 95th, and 99th percentiles, idle and loaded CPU, allocations, copy costs, and sustained memory use. Cover small edits, 1 MiB/10 MiB snapshots, slow readers, bursts, abrupt disconnection, lost acknowledgements, reconnect, and backend restart on macOS, Linux, and native Windows. Include two-machine runs and controlled round-trip delays; distinguish immediate frontend feedback from authoritative backend acknowledgement.
+
+Future remote deployment requires authenticated/encrypted connections and explicit backend workspace identity. Resolve document URIs, file access, save operations, and language-server configuration in that workspace; frontend file dialogs request backend operations rather than assuming a shared filesystem. Recovery must distinguish an acknowledged edit from a durably persisted edit. Collaborative conflict merging is a separate capability from connecting a frontend to a remote authoritative backend.
+
+### Milestone 1: Establish Linux compatibility
+
+- Run the existing package's debug tests and release build on macOS and Ubuntu 24.04 x86_64, using pinned released Swift 6 toolchains. Add Linux arm64 as a separate validation job before claiming support for that architecture.
+- Correct demonstrated API or behavior differences while preserving existing parsing contracts. Keep the macOS deployment minimum; do not add a fictitious Linux deployment entry to `Package.swift`.
+- Make `Scripts/coverage.sh` locate platform-specific test binaries and matching LLVM coverage tools instead of assuming an Xcode bundle and `xcrun`. Enforce the existing line/region coverage goal for shared targets on both operating systems.
+- Establish CI for tests, coverage, and release compilation. Record exact tested toolchain and OS versions. Retain Swift unless actual failures reveal an unmet requirement that cannot reasonably be resolved through platform adapters.
+
+Acceptance: existing tests pass on both operating systems, coverage is reported for the correct binaries, and a minimal Linux executable links and consumes Squid. Cross-compilation alone is insufficient evidence of runtime support.
+
+### Milestone 2: Source storage and coordinate maps
+
+- Add shared source documents containing exact text, URI, format/language identity, and revision. Support verbatim general text and standalone code without requiring a language server.
+- Implement indexed storage behind a value-oriented snapshot API. Use a balanced piece tree with retained source chunks and cached UTF-8, UTF-16, and line metrics so edits and snapshots avoid copying the complete document. Account for CRLF and Unicode boundaries across pieces; use a simple string model as the test oracle.
+- Expose snapshot range reads, line lookup, and atomic range replacements. Source byte offsets are authoritative. Provide checked conversions for source locations and LSP UTF-8/UTF-16 positions, including scalar boundaries within a grapheme cluster.
+- Preserve existing line terminators and choose the document's first terminator for newly inserted line breaks, defaulting to LF when none exists. Keep grapheme boundaries for user-facing caret movement distinct from external analysis ranges.
+
+Acceptance: randomized edits match the string oracle; snapshots remain unchanged after subsequent edits; empty files, CRLF splits, non-ASCII text, and missing final newlines round-trip exactly. Benchmark localized edits and range lookup on 100 KiB, 1 MiB, and 10 MiB fixtures, including a long-line fixture.
+
+The storage approach follows the indexed-chunk rationale in [VS Code's text-buffer implementation](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation); its reported performance is not evidence of Swift performance. Validate Squid's own implementation and snapshot costs.
+
+### Milestone 3: Transactions, history, and view state
+
+- Define shared insert/delete/replace, selection, movement, undo, and redo commands. Key bindings remain outside the engine. Screen-relative movements are resolved by the frontend's layout into logical positions before updating selection.
+- Validate transactions against an expected source revision. Apply non-overlapping edits atomically, reject invalid ranges or stale revisions without partial changes, and emit a change set with the new revision and affected ranges.
+- Group undo using explicit command/typing/composition boundaries. Treat a committed input composition as one history action; canceling composition restores the pre-composition state. Native marked-text presentation stays in the graphical adapter.
+- Bound retained history through a configurable budget and release source chunks no longer referenced by live snapshots or history. Test history eviction without invalidating current text or snapshots.
+- Track selections as anchor/head positions with insertion affinity and transform them through edits. Maintain independent view states over one document. Collapsing deletions move affected anchors to the replacement boundary; generated quotations are read-only and navigate to their source.
+
+Acceptance: command replay produces identical source and history regardless of input adapter; undo/redo restores exact text; selection transforms work across insertions and deletions; two views retain independent carets and viewport state.
+
+### Milestone 4: Synchronization and mapped presentation
+
+- Introduce an analysis adapter receiving immutable source snapshots and returning revision-associated syntax, semantic content, diagnostics, and origin mappings. Adapt the current org/Markdown parsers; add verbatim and whole-file code projections.
+- Build explicit mappings from visible content to source ranges, including removed delimiters, transformed line endings, and generated content. Retain this mapping alongside normalization rather than expecting semantic `Inline.text(String)` to recover source positions.
+- First deliver source-mode editing. Enable rendered editing only for regions with a defined mapping and source replacement operation; initially keep complex transformed regions read-only. Boundary affinity determines insertion around hidden markup. Never regenerate the whole source from the semantic AST for a local edit.
+- Resolve styles and decorations into immutable presentation snapshots. Emit revisioned change notifications, invalidate affected projections and analysis, and reject late results for older revisions. Make source editing available while analysis is pending.
+- Begin with background full parsing as a correctness baseline. Add incremental parsing/normalization and presentation invalidation where profiling shows full work exceeds the interaction budget. Require incremental results to match full analysis, with full recomputation on ambiguous invalidation.
+
+Acceptance: source/presentation round trips work for headings, emphasis, links, lists, and code; cursor placement in `**hello**` maps to the intended source boundary; normalized newlines do not shift source positions; stale analysis cannot replace current presentation.
+
+### Milestone 5: Prove terminal and graphical frontends
+
+- Build a minimal terminal editor for macOS and Linux using POSIX terminal input and a documented VT-style output subset. Cover resize, text insertion, navigation, selection, scrolling, bracketed paste, undo/redo, and explicit terminal capability settings. Limit compatibility claims to tested terminals.
+- Implement cell-width and wrapping policy in the terminal adapter, including tabs, combining sequences, wide characters, emoji, and ambiguous-width settings. Escape source control characters for display so content is not interpreted as terminal commands. Repaint affected visible regions.
+- Build a macOS graphical proof using AppKit and TextKit 2. Cover proportional fonts, native composition, selections, hit testing, viewport changes, clipboard, and accessibility. Apply the same shared transactions rather than letting native text storage become an independent authority.
+- Keep graphical glyph coordinates and terminal cell coordinates separate. Each adapter exposes logical navigation/hit-test results and consumes the shared mapped presentation. Test different themes without document rewrites.
+
+Acceptance: both frontends replay the same edit scenarios to identical source and undo results. PTY tests verify terminal input and cleanup; native integration tests verify composition and caret mapping. Changes in one view are visible in the other without sharing viewport state.
+
+### Milestone 6: Add optional code analysis
+
+- Implement the documented `SquidLSP` lifecycle, capability negotiation, full/incremental synchronization, cancellation, and restart handling after the source/session contracts are stable.
+- Start with symbols, semantic tokens, and diagnostics. Normalize them into source annotations, preserve flat versus hierarchical outlines, and bind responses to document revisions. Account for unversioned diagnostic notifications explicitly.
+- Validate transport and lifecycle with deterministic fake servers and exercise caller-configured real servers on macOS and Linux. Unavailable servers or unsupported features must leave editing and source preservation operational.
+
+Acceptance: Unicode coordinates, delayed replies, server crashes, and unsupported capabilities cannot corrupt source or apply stale annotations. Standalone source files still work with no server configured.
+
+### Milestone 7: Indexing, references, and host integration
+
+- Build actual index update and resolution services over current analysis; keep code-symbol relationships separate from org/Markdown document links. Update derived indexes after edits and document identity changes.
+- Support source-based text/code excerpts with exact layout. Persistent symbol references require explicit fragment identity and reconciliation; changed or missing targets remain unresolved rather than silently moving to another symbol.
+- Define host contracts for load/save, savepoint/dirty state, and external source replacement. The backend host owns workspace file access, encoding policy, atomic file writes, and filesystem watchers; frontends own file dialogs and clipboard. File dialogs address the backend workspace when processes run on different machines. External replacement invalidates revisions and analysis through the shared session.
+
+Acceptance: excerpts preserve whitespace, deleted targets are reported, stale ranges are never treated as current targets, and save/load preserves source through the host contract. Concurrent external changes are reported rather than silently overwriting unsaved edits.
+
+### Milestone 8: Performance and delivery gates
+
+- Record storage, snapshot, parsing, projection, position lookup, transport, and visible-layout timings separately. Use deterministic edit traces and document test hardware. As an initial local target, localized editing and visible updates on the 1 MiB fixture should fit a 16 ms frame budget at the 95th percentile in release builds, excluding asynchronous language-server work. Remote acknowledgement timings include network delay and are reported separately from the frontend frame budget.
+- For larger documents, keep source edits and viewport rendering responsive while analysis runs asynchronously. Do not promise every full parse or language-server response within one frame. Investigate regressions with profiles before changing the language or storage design.
+- Run meaningful property, replay, Unicode, concurrency, and adapter tests. Create a test target with each new shared source target and preserve the 100% line/region coverage goal. Track example/frontend integration coverage separately.
+- Maintain source-compatible existing parser APIs where possible; document any public API changes and apply the project's versioning rules per implemented code change. Update this design, `AGENTS.md`, and `UPDATES.md` as milestones land. Commit only when requested.
+- Ship native Linux builds first. Validate static executable packaging as a separate milestone if a self-contained terminal distribution is needed. Add further Linux distributions, architectures, and a Linux GUI only after their actual dependencies and runtime behavior pass validation.
+
+The editor foundation is ready when both frontend proofs share the source/session APIs, preserve edits and history, map positions correctly, and pass Linux/macOS validation. The reference and LSP milestones enrich that foundation without becoming prerequisites for basic editing.
+
+## Design Principle Summary
+
+The central design principles are:
+
+- Preserve source syntax where it matters.
+- Keep authoritative source text and its revision separate from derived representations.
+- Normalize meaning separately from syntax.
+- Keep typography out of the parser.
+- Make visual style user-controlled.
+- Treat optional language analysis as revision-associated annotations.
+- Support document links structurally.
+- Support referenceable fragments without adopting a block-only model.
+- Treat quoted inclusions as rendered references, not copied content.
+- Keep Squid flexible enough to support multiple editor experiences.
+
+The shortest version:
+
+> Squid should make structured plain-text documents editable, linkable, referenceable, and beautifully typeset — without forcing an opinionated workflow or rendering model.

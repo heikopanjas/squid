@@ -5,12 +5,12 @@ Recorded: 2026-10-14, Europe/Berlin. Repository version: 0.4.0.
 This document captures the session's findings so work can resume without repeating the
 research. Platform and dependency observations are dated evidence, not support guarantees.
 Recheck the pinned dependencies before making an implementation decision. The architecture
-source of truth remains [redbook_software_design.md](redbook_software_design.md); repository
+source of truth remains [squid_software_design.md](squid_software_design.md); repository
 conventions remain in [AGENTS.md](../AGENTS.md).
 
 ## Goal and user priorities
 
-RedBook should become a reusable foundation for terminal and graphical editors, covering
+Squid should become a reusable foundation for terminal and graphical editors, covering
 org-mode, Markdown, verbatim general text, and standalone source code. The user wants Linux
 and Windows considered alongside macOS, is open to C, C++, or Rust if warranted, and doubts
 that SwiftNIO is a dependable Windows foundation today.
@@ -24,7 +24,7 @@ is interesting as a local optimization, provided the same service can work acros
 
 - Current HEAD: `28dac2e7453d12c6b386c9dc16681e9eea9588cf`
   (`docs: plan text and LSP code support`). The five text/code architecture points are committed.
-- Existing pending changes in `AGENTS.md`, `Docs/redbook_software_design.md`, and `UPDATES.md`
+- Existing pending changes in `AGENTS.md`, `Docs/squid_software_design.md`, and `UPDATES.md`
   contain the shared editor implementation plan and remote-capable service/transport proposal.
 - This hand-off adds this document, a discovery link in `AGENTS.md`, and an update-log entry.
 - No editor implementation, transport dependency, platform CI, or version bump was added
@@ -40,7 +40,7 @@ They should be consolidated rather than recreated from scratch.
 
 Earlier repository inspection found a sound separation between format syntax, normalized
 meaning, and style data. The engine is UI-independent, but it is not yet an interactive
-editing engine. `Sources/RedBookEditor/EditorModel.swift` is a data projection holding a
+editing engine. `Sources/SquidEditor/EditorModel.swift` is a data projection holding a
 document, style rules, index, and quoted references. Style, index, and reference models are
 not equivalent to implemented resolution and update services.
 
@@ -61,7 +61,7 @@ The committed text/code extension consists of five architecture targets:
 
 - Shared source identity, URI, format/language identity, exact text, and revision.
 - Verbatim text and whole-file code projections, with analysis represented as annotations.
-- Optional `RedBookLSP`, isolated from the core, for caller-configured language servers.
+- Optional `SquidLSP`, isolated from the core, for caller-configured language servers.
 - Checked conversion between source byte offsets and negotiated external position encodings.
 - Revision-associated analysis and a separate policy for durable reference identity.
 
@@ -78,8 +78,8 @@ Each view has independent selection, viewport, folds, and presentation mode. Fro
 key bindings, platform input, composition display, wrapping, hit testing, and rendering.
 Terminal cells and graphical glyph positions are distinct from source coordinates.
 
-The main plan proposes `RedBookText` for indexed storage and coordinate conversion,
-`RedBookPresentation` for mapped content/styles, and optional `RedBookLSP` for external
+The main plan proposes `SquidText` for indexed storage and coordinate conversion,
+`SquidPresentation` for mapped content/styles, and optional `SquidLSP` for external
 analysis. These targets do not exist yet. A balanced piece tree with cached byte/UTF-16/line
 metrics is a proposed storage design, subject to correctness and performance validation.
 
@@ -128,7 +128,7 @@ automatically package graphical toolkits or language servers.
 Rust offers strong portability and ownership tooling; C++ may be attractive for a selected
 native UI/library stack; C suits narrow platform/FFI boundaries. These are alternatives to
 evaluate against actual requirements, not measured performance winners. A separate transport
-process can use a different language without rewriting RedBook's document engine.
+process can use a different language without rewriting Squid's document engine.
 
 Validation limits: no native Linux or Windows engine builds or IPC benchmarks ran in this
 discussion. The macOS host reported Swift 6.2.4; Docker/Podman were unavailable. An attempted
@@ -169,7 +169,7 @@ See [Windows enablement](https://github.com/apple/swift-nio/releases/tag/2.102.0
 Recommendation from the discussion: keep SwiftNIO as an evaluation candidate, but do not make
 it mandatory for Windows IPC before native testing. Separate gRPC the protocol from the chosen
 runtime. The reviewed gRPC Swift 2 packages also declared macOS 15 availability, which needs
-reconciliation with RedBook's macOS 14 minimum. Verify exact package/toolchain versions before
+reconciliation with Squid's macOS 14 minimum. Verify exact package/toolchain versions before
 pinning them: [gRPC Swift](https://github.com/grpc/grpc-swift-2/blob/main/Package.swift),
 [NIO HTTP/2 transport](https://github.com/grpc/grpc-swift-nio-transport/blob/main/Package.swift).
 

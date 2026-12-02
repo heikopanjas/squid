@@ -3,86 +3,86 @@
 import PackageDescription
 
 let package = Package(
-    name: "RedBook",
+    name: "Squid",
     platforms: [
         .macOS(.v14)
     ],
     products: [
         .library(
-            name: "RedBook",
+            name: "Squid",
             targets: [
-                "RedBookCore",
-                "RedBookOrg",
-                "RedBookMarkdown",
-                "RedBookNormalize",
-                "RedBookStyle",
-                "RedBookIndex",
-                "RedBookReferences",
-                "RedBookEditor"
+                "SquidCore",
+                "SquidOrg",
+                "SquidMarkdown",
+                "SquidNormalize",
+                "SquidStyle",
+                "SquidIndex",
+                "SquidReferences",
+                "SquidEditor"
             ]
         )
     ],
     targets: [
-        .target(name: "RedBookCore"),
+        .target(name: "SquidCore"),
         .target(
-            name: "RedBookOrg",
-            dependencies: ["RedBookCore"]
-        ),
-        .target(
-            name: "RedBookMarkdown",
-            dependencies: ["RedBookCore"]
+            name: "SquidOrg",
+            dependencies: ["SquidCore"]
         ),
         .target(
-            name: "RedBookNormalize",
-            dependencies: ["RedBookCore", "RedBookOrg", "RedBookMarkdown"]
+            name: "SquidMarkdown",
+            dependencies: ["SquidCore"]
         ),
         .target(
-            name: "RedBookStyle",
-            dependencies: ["RedBookCore"]
+            name: "SquidNormalize",
+            dependencies: ["SquidCore", "SquidOrg", "SquidMarkdown"]
         ),
         .target(
-            name: "RedBookIndex",
-            dependencies: ["RedBookCore"]
+            name: "SquidStyle",
+            dependencies: ["SquidCore"]
         ),
         .target(
-            name: "RedBookReferences",
-            dependencies: ["RedBookCore", "RedBookIndex"]
+            name: "SquidIndex",
+            dependencies: ["SquidCore"]
         ),
         .target(
-            name: "RedBookEditor",
-            dependencies: ["RedBookCore", "RedBookStyle", "RedBookIndex", "RedBookReferences"]
+            name: "SquidReferences",
+            dependencies: ["SquidCore", "SquidIndex"]
+        ),
+        .target(
+            name: "SquidEditor",
+            dependencies: ["SquidCore", "SquidStyle", "SquidIndex", "SquidReferences"]
         ),
         .testTarget(
-            name: "RedBookCoreTests",
-            dependencies: ["RedBookCore"]
+            name: "SquidCoreTests",
+            dependencies: ["SquidCore"]
         ),
         .testTarget(
-            name: "RedBookOrgTests",
-            dependencies: ["RedBookOrg", "RedBookCore"]
+            name: "SquidOrgTests",
+            dependencies: ["SquidOrg", "SquidCore"]
         ),
         .testTarget(
-            name: "RedBookMarkdownTests",
-            dependencies: ["RedBookMarkdown", "RedBookCore"]
+            name: "SquidMarkdownTests",
+            dependencies: ["SquidMarkdown", "SquidCore"]
         ),
         .testTarget(
-            name: "RedBookNormalizeTests",
-            dependencies: ["RedBookNormalize", "RedBookOrg", "RedBookMarkdown", "RedBookCore"]
+            name: "SquidNormalizeTests",
+            dependencies: ["SquidNormalize", "SquidOrg", "SquidMarkdown", "SquidCore"]
         ),
         .testTarget(
-            name: "RedBookStyleTests",
-            dependencies: ["RedBookStyle"]
+            name: "SquidStyleTests",
+            dependencies: ["SquidStyle"]
         ),
         .testTarget(
-            name: "RedBookIndexTests",
-            dependencies: ["RedBookIndex", "RedBookCore"]
+            name: "SquidIndexTests",
+            dependencies: ["SquidIndex", "SquidCore"]
         ),
         .testTarget(
-            name: "RedBookReferencesTests",
-            dependencies: ["RedBookReferences", "RedBookIndex", "RedBookCore"]
+            name: "SquidReferencesTests",
+            dependencies: ["SquidReferences", "SquidIndex", "SquidCore"]
         ),
         .testTarget(
-            name: "RedBookEditorTests",
-            dependencies: ["RedBookEditor", "RedBookCore", "RedBookStyle", "RedBookIndex", "RedBookReferences"]
+            name: "SquidEditorTests",
+            dependencies: ["SquidEditor", "SquidCore", "SquidStyle", "SquidIndex", "SquidReferences"]
         )
     ],
     swiftLanguageModes: [.v6]

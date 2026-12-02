@@ -4,6 +4,20 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:05 CET, rename project to squid)
+
+- renamed the package and library product from `RedBook` to `Squid`, and every source
+  and test target from `RedBook*` to `Squid*` (for example `SquidCore`, `SquidOrgTests`),
+  including their directories under `Sources/` and `Tests/`
+- renamed `Docs/redbook_software_design.md` to `Docs/squid_software_design.md` and updated
+  references in `AGENTS.md`, the docs, `Scripts/coverage.sh`, and all imports; planned
+  module names follow (`SquidLSP`, `SquidText`, `SquidPresentation`)
+- earlier log entries keep the old names as history; the repository folder name is unchanged
+- rationale: the maintainer disliked "red book"; "Squid" keeps a casual maritime theme and
+  squid make ink, which fits a writing engine
+- version bump: 0.4.0 to 0.5.0 (MINOR - breaking rename of every module; pre-1.0, so the
+  breaking change bumps MINOR rather than declaring 1.0.0)
+
 ### 2026-12-02 (v0.4.0, 07:14 CET, skill location references)
 
 - pointed `AGENTS.md` at `.claude/commands/init-session.md` and `.claude/skills/` instead

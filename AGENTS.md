@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-02 07:14 CET (v0.4.0)
+**Last updated:** 2026-12-02 08:05 CET (v0.5.0)
 
 <!-- {preamble} -->
 
@@ -14,19 +14,19 @@ Run `/init-session` at the beginning of each new session, OR read this entire fi
 
 ## Mission Statement
 
-RedBook is a Swift 6 structured-document engine for org-mode and Markdown. It transforms
+Squid is a Swift 6 structured-document engine for org-mode and Markdown. It transforms
 source documents into a loss-preserving syntax tree and a normalized semantic document model
 that can power a highly customizable, typography-aware editor. It is not a Markdown editor,
 an org-mode clone, or a graph-note app — its differentiators are source fidelity, precise
 typography as user-controlled style rules (not parser-hardcoded), cross-document linking, and
-referenceable/quotable fragments. See `Docs/redbook_software_design.md` for the full design.
+referenceable/quotable fragments. See `Docs/squid_software_design.md` for the full design.
 
 The planned engine extension supports verbatim general text and standalone source code with
 optional LSP analysis. These capabilities are architecture targets, not implemented features
 in v0.4.0.
 
 The intended editor foundation is shared by terminal and graphical frontends. The staged
-implementation plan in `Docs/redbook_software_design.md` uses Swift as the proposed default,
+implementation plan in `Docs/squid_software_design.md` uses Swift as the proposed default,
 with Linux build/test validation first, followed by shared editing and separate frontend proofs.
 
 For resuming the editor/platform/IPC work, read
@@ -131,8 +131,8 @@ testing, and concurrency skills) live in `.claude/skills/`.
   services in the backend workspace when the frontend runs on another machine.
 - **Planned delivery sequence:** prove Linux compatibility, then source storage, editing
   sessions, mapped presentation, and terminal/macOS graphical examples before optional LSP
-  analysis and reference services. New shared targets (`RedBookText`, `RedBookPresentation`,
-  `RedBookLSP`) remain proposals until implemented with matching test targets. Preserve
+  analysis and reference services. New shared targets (`SquidText`, `SquidPresentation`,
+  `SquidLSP`) remain proposals until implemented with matching test targets. Preserve
   current APIs where possible; prefer measured platform fixes over a language rewrite.
 - **Planned text/code architecture:** retain authoritative source text, format/language
   identity, URI, and revision independently of semantic projections. General text stays
@@ -140,7 +140,7 @@ testing, and concurrency skills) live in `.claude/skills/`.
   token classifications, and analysis diagnostics belong in source-range annotations,
   not prose blocks or a universal programming-language AST.
 - **Planned optional LSP module:** isolate transport, server processes, capability
-  negotiation, and document synchronization in `RedBookLSP`; keep `RedBookCore` independent
+  negotiation, and document synchronization in `SquidLSP`; keep `SquidCore` independent
   of that module. Callers provide server/workspace configuration. Start with symbols,
   semantic tokens, and diagnostics; missing analysis must leave source content usable.
 - **External coordinates and analysis revisions:** convert negotiated LSP positions through
@@ -157,10 +157,10 @@ testing, and concurrency skills) live in `.claude/skills/`.
   compile-time/allocation cost are the reasons
 - **Explicit source locations:** use `SourceLocation`/`SourceSpan` (utf8 offset + line + column)
   rather than relying on `String.Index`
-- Follow the module boundaries in `Package.swift`: `RedBookCore` has no dependencies; format
-  parsers (`RedBookOrg`, `RedBookMarkdown`) depend only on `RedBookCore`; `RedBookNormalize`
-  depends on both parsers plus `RedBookCore`; `RedBookStyle`/`RedBookIndex` depend only on
-  `RedBookCore`; `RedBookReferences` depends on `RedBookIndex`; `RedBookEditor` sits on top
+- Follow the module boundaries in `Package.swift`: `SquidCore` has no dependencies; format
+  parsers (`SquidOrg`, `SquidMarkdown`) depend only on `SquidCore`; `SquidNormalize`
+  depends on both parsers plus `SquidCore`; `SquidStyle`/`SquidIndex` depend only on
+  `SquidCore`; `SquidReferences` depends on `SquidIndex`; `SquidEditor` sits on top
 - Implement org-mode and Markdown incrementally rather than full-format support up front.
   As of v0.2.0 (Phase 2), both `OrgParser`/`MarkdownParser` handle headings, paragraphs,
   inline links, and code blocks (`#+BEGIN_SRC`/fenced), plus a table-driven recognizer that
@@ -176,7 +176,7 @@ testing, and concurrency skills) live in `.claude/skills/`.
   wrap across continuation lines, the same way emphasis nests. `Normalizer` maps both
   syntax trees into the shared `Document`, including these new list and inline cases. Not
   yet implemented: property drawers, metadata keywords/front matter, images, tables. See
-  `Docs/redbook_software_design.md` for the full target scope
+  `Docs/squid_software_design.md` for the full target scope
 - **List parsing invariants** (both `OrgBlockParser` and `MarkdownBlockParser`'s
   `parseList`/`parseListItem`): a marker character/delimiter change always ends the current
   list and starts a new one, but an ordered item's own written number never does — `1.`
@@ -222,7 +222,7 @@ testing, and concurrency skills) live in `.claude/skills/`.
   bounded by the closer test itself, not by a separate "already open" guard — by the time
   dispatch reaches a marker, the closer test guarantees that exact marker isn't already
   open, so such a guard is unreachable dead code; don't add one back
-- **Scanning primitives live in `RedBookCore` at `package` access** (`SourceScanner`,
+- **Scanning primitives live in `SquidCore` at `package` access** (`SourceScanner`,
   `SourceLine`, `LineReader`), not `public` — they're shared parser plumbing, not shipped
   API. Widen to `public` only if an external consumer genuinely needs them; that direction is
   source-compatible, narrowing later is not
@@ -256,12 +256,12 @@ testing, and concurrency skills) live in `.claude/skills/`.
 
 ### Testing
 
-- Unit tests: `Tests/<TargetName>Tests/`, one test target per source target — `RedBookCoreTests`,
-  `RedBookOrgTests`, `RedBookMarkdownTests`, `RedBookNormalizeTests`, `RedBookStyleTests`,
-  `RedBookIndexTests`, `RedBookReferencesTests`, `RedBookEditorTests` — each declared in
+- Unit tests: `Tests/<TargetName>Tests/`, one test target per source target — `SquidCoreTests`,
+  `SquidOrgTests`, `SquidMarkdownTests`, `SquidNormalizeTests`, `SquidStyleTests`,
+  `SquidIndexTests`, `SquidReferencesTests`, `SquidEditorTests` — each declared in
   `Package.swift` and mirroring its source target's dependencies
 - Testing framework: **swift-testing** (`@Test`/`#expect`, parameterized with `@Test(arguments:)`)
-  for all new tests, going forward. The original two cases in `Tests/RedBookCoreTests/DocumentTests.swift`
+  for all new tests, going forward. The original two cases in `Tests/SquidCoreTests/DocumentTests.swift`
   are XCTest and are left as-is; both frameworks coexist in the same package with no extra dependency
 - `#expect(...)` cannot directly wrap a call to a `mutating` method on a `var` — assign the
   result to a local `let` first, then `#expect` the local
