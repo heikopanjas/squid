@@ -1,6 +1,6 @@
 # Project Instructions for AI Coding Agents
 
-**Last updated:** 2026-12-02 08:15 CET (v0.5.0)
+**Last updated:** 2026-12-02 08:28 CET (v0.5.0)
 
 <!-- {preamble} -->
 
@@ -22,8 +22,7 @@ typography as user-controlled style rules (not parser-hardcoded), cross-document
 referenceable/quotable fragments. See `Docs/squid_software_design.md` for the full design.
 
 The planned engine extension supports verbatim general text and standalone source code with
-optional LSP analysis. These capabilities are architecture targets, not implemented features
-in v0.4.0.
+optional LSP analysis. These capabilities are architecture targets, not yet implemented.
 
 The intended editor foundation is shared by terminal and graphical frontends. The staged
 implementation plan in `Docs/squid_software_design.md` uses Swift as the proposed default,
@@ -31,8 +30,9 @@ with Linux build/test validation first, followed by shared editing and separate 
 
 For resuming the editor/platform/IPC work, read
 [`Docs/editor_foundation_handoff.md`](Docs/editor_foundation_handoff.md). It records the
-2026-10-14 findings, validation limits, pending Windows plan integration, and continuation
-steps; its dated dependency observations are not platform support guarantees.
+2026-10-14 findings, the current repository state, validation limits, pending Windows plan
+integration, and continuation steps; its dated dependency observations are not platform
+support guarantees.
 
 ## Technology Stack
 
@@ -45,8 +45,9 @@ steps; its dated dependency observations are not platform support guarantees.
 - **Testing:** swift-testing, one test target per source target (8 of each as of v0.2.0) — see
   Testing below
 - **Version Control:** Git (initialized 2026-08-28); remote `origin` is
-  `git@github.com:heikopanjas/squid.git`, default branch `develop` (`main` also exists)
-- **License:** not yet specified
+  `git@github.com:heikopanjas/squid.git`. `develop` is the default branch and receives all
+  day-to-day commits and pushes; the remote-only `main` branch is reserved for releases
+- **License:** MIT (see `LICENSE`)
 
 ## Session Protocol
 
@@ -110,7 +111,9 @@ testing, and concurrency skills) live in `.claude/skills/`.
 1. **Maintain Consistency**: Keep code style consistent across the codebase
 2. **Test First**: Write tests before implementing features when applicable
 3. **Document Changes**: Update documentation when changing functionality
-4. **Code Review**: [Describe your code review process]
+4. **Code Review**: Before asking for a commit, run `Scripts/coverage.sh` (all tests pass,
+   100% line and region coverage) and review the diff against the `swift-coding-conventions`
+   and `swift-testing-pro` skills. The maintainer reviews and approves every commit
 5. **Date Changes**: Update the "Last updated" timestamp in this file when making changes
 6. **Log Updates**: Add entries to the "Recent Updates & Decisions" log in `UPDATES.md`
 
@@ -253,7 +256,15 @@ testing, and concurrency skills) live in `.claude/skills/`.
 - Always require explicit human confirmation before commits
 - Maintain conventional commit message standards
 - Keep change history transparent through commit messages
-- [Add project-specific security guidelines]
+- Treat every source document as untrusted input: parsers must never crash, hang, or
+  lose bytes on malformed text — no force-unwraps or `try!` in `Sources/` (enforced by
+  `.swift-format`), and fall back to `.unknown`/`RawBlock` rather than failing
+- Planned frontends must escape control characters in source content so text is never
+  interpreted as terminal commands
+- Planned language servers are caller-configured executables; never launch a server or
+  resolve a workspace path the caller did not configure
+- Planned remote sessions require authenticated, encrypted connections and an explicit
+  backend workspace identity before any file access
 
 ### Testing
 
@@ -279,11 +290,19 @@ testing, and concurrency skills) live in `.claude/skills/`.
 
 ### Documentation
 
-[Describe your documentation requirements]
+Documentation lives next to what it describes: API docs in the source, architecture in
+`Docs/`, conventions in this file, history in `UPDATES.md`.
 
-- Code comments: [when and how]
-- API documentation: [format and location]
-- README updates: [when required]
+- Code comments: explain why, not what (see the `swift-coding-conventions` skill); record
+  non-obvious invariants, such as the parser rules above, at the type that enforces them
+- API documentation: DocC-style `///` comments on every public type and member, with a
+  one-line summary and `- Parameters:`/`- Returns:`/`- Throws:` where they apply; no
+  generated documentation site yet
+- Design documentation: `Docs/squid_software_design.md` is the architecture source of
+  truth; update it when an architecture decision or milestone changes, and keep planned
+  features clearly marked as not yet implemented
+- README updates: update `README.md` when features, supported formats, requirements, build
+  or test commands, or the module layout change
 - Changelog: maintained in `UPDATES.md` (see the `recent-updates` skill)
 
 <!-- {languages} -->

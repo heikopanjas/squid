@@ -1,0 +1,122 @@
+# Squid
+
+A Swift 6 structured-document engine for org-mode and Markdown.
+
+Squid parses plain-text documents into a loss-preserving syntax tree and a normalized
+semantic document model. It is the engine layer for a customizable, typography-aware editor,
+not an editor itself. Its design keeps three concerns apart:
+
+```text
+source syntax ≠ document meaning ≠ visual appearance
+```
+
+A heading in the source says that something is a heading. User-controlled style rules, not
+the parser, decide its font, size, weight, and spacing.
+
+> **Status:** early development (v0.5.0). The parsing and normalization layers work; style
+> resolution, indexing, references, and editing are modeled but not implemented. Public APIs
+> may change between minor versions until 1.0.
+
+## Features
+
+### Available
+
+- **Loss-preserving parsing.** org-mode and Markdown syntax trees reproduce their source
+  byte for byte, and every node carries a source span (UTF-8 offset, line, column).
+- **Shared semantic model.** Both formats normalize into one `Document` of blocks and inlines,
+  so equivalent org and Markdown documents produce the same structure.
+- **Supported constructs** in both formats:
+  - headings (org TODO keywords and tags included)
+  - paragraphs
+  - links
+  - code blocks (org `#+BEGIN_SRC`, Markdown fenced)
+  - nested ordered and unordered lists
+  - nested emphasis, strong, and inline code; org underline, strikethrough, and verbatim
+- **Safe fallback.** Constructs that are not yet supported are kept as raw blocks instead of
+  being misread as paragraph text.
+- **Fully tested.** 100% line and region coverage across all source targets.
+
+### Planned
+
+- remaining org-mode and Markdown constructs (property drawers, metadata, tables, block
+  quotes, images, front matter, and more)
+- a style engine that resolves user rules into presentation styles
+- a document index with backlinks and broken-link detection
+- referenceable fragments and quoted inclusions across documents
+- verbatim general text and source code, with optional analysis through language servers
+- a shared editing engine for terminal and graphical frontends, validated on macOS and Linux
+
+The full architecture and roadmap are in
+[`Docs/squid_software_design.md`](Docs/squid_software_design.md).
+
+## Requirements
+
+- Swift 6 toolchain
+- macOS 14 or later
+
+Linux is a planned target but has not been validated yet.
+
+## Installation
+
+Add Squid to your `Package.swift`. No release has been tagged yet, so depend on the
+`develop` branch:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/heikopanjas/squid.git", branch: "develop")
+],
+targets: [
+    .target(name: "MyTarget", dependencies: [.product(name: "Squid", package: "squid")])
+]
+```
+
+## Usage
+
+```swift
+import SquidMarkdown
+import SquidNormalize
+import SquidOrg
+
+let source = "* Notes\nSome /emphasized/ text with a [[https://example.com][link]].\n"
+let syntaxTree = try OrgParser().parse(source)
+assert(syntaxTree.reconstructedSource == source)
+
+let result = Normalizer().normalize(org: syntaxTree)
+for block in result.document.blocks {
+    print(block)
+}
+
+let markdown = try MarkdownParser().parse("# Notes\n\nSome *emphasized* text.\n")
+let document = Normalizer().normalize(markdown: markdown).document
+```
+
+## Modules
+
+| Module | Purpose |
+|---|---|
+| `SquidCore` | Semantic document model, source locations, diagnostics, shared scanning |
+| `SquidOrg` | org-mode parser and syntax tree |
+| `SquidMarkdown` | Markdown parser and syntax tree |
+| `SquidNormalize` | Converts both syntax trees into the semantic model |
+| `SquidStyle` | Style rules, selectors, and text/block styles (data model) |
+| `SquidIndex` | Document identity, summaries, and links (data model) |
+| `SquidReferences` | Fragment IDs and quoted references (data model) |
+| `SquidEditor` | Editor model combining document, styles, index, and references (data model) |
+
+The `Squid` library product includes all modules.
+
+## Development
+
+```bash
+swift build             # build
+swift test              # run all tests
+Scripts/coverage.sh     # run tests and report line and region coverage
+```
+
+Work happens on the `develop` branch; `main` is reserved for releases. Contributor and
+coding-agent conventions are in [`AGENTS.md`](AGENTS.md), and the change history is in
+[`UPDATES.md`](UPDATES.md).
+
+## License
+
+Squid is available under the MIT license. See [`LICENSE`](LICENSE).

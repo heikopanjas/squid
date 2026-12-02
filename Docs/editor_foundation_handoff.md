@@ -1,6 +1,7 @@
 # Editor foundation and IPC hand-off
 
-Recorded: 2026-10-14, Europe/Berlin. Repository version: 0.4.0.
+Recorded: 2026-10-14, Europe/Berlin, at version 0.4.0. Repository state updated: 2026-12-02,
+version 0.5.0.
 
 This document captures the session's findings so work can resume without repeating the
 research. Platform and dependency observations are dated evidence, not support guarantees.
@@ -20,21 +21,19 @@ remain possible, and performance is a primary selection criterion. gRPC was prop
 these reasons; it has not been chosen. Alternative IPC mechanisms are welcome. Shared memory
 is interesting as a local optimization, provided the same service can work across machines.
 
-## Repository state at hand-off
+## Repository state
 
-- Current HEAD: `28dac2e7453d12c6b386c9dc16681e9eea9588cf`
-  (`docs: plan text and LSP code support`). The five text/code architecture points are committed.
-- Existing pending changes in `AGENTS.md`, `Docs/squid_software_design.md`, and `UPDATES.md`
-  contain the shared editor implementation plan and remote-capable service/transport proposal.
-- This hand-off adds this document, a discovery link in `AGENTS.md`, and an update-log entry.
-- No editor implementation, transport dependency, platform CI, or version bump was added
-  during this planning discussion. No commit is authorized by the hand-off request.
-- The main plan currently describes Linux/macOS delivery. Windows appears in the transport
-  evaluation, but native Windows engine, host, terminal, and delivery requirements still need
-  to be incorporated consistently into the milestones and project instructions.
-
-Before starting implementation, inspect the current diff and preserve these pending changes.
-They should be consolidated rather than recreated from scratch.
+- All planning work from the hand-off is committed: the text/code architecture in `28dac2e`,
+  and the shared editor plan, service/transport proposal, and this document in `e8b2a2e`.
+  Nothing from the hand-off session remains pending.
+- Since then, the project was renamed from RedBook to Squid (v0.5.0), `Scripts/coverage.sh`
+  was adapted to the per-target test bundles of Swift 6.4, and the repository was published
+  at `github.com/heikopanjas/squid` with `develop` as the working branch and `main` reserved
+  for releases.
+- Still open: no editor implementation, transport dependency, or platform CI exists yet. The
+  main plan describes Linux/macOS delivery; Windows appears in the transport evaluation, but
+  native Windows engine, host, terminal, and delivery requirements still need to be
+  incorporated into the milestones and project instructions.
 
 ## What exists and what is missing
 
@@ -262,9 +261,9 @@ remote graphical display channel. Sources: [Emacs server](https://www.gnu.org/so
 
 ## Concrete continuation steps
 
-1. Read this hand-off, `AGENTS.md`, the design's shared implementation plan, and the pending
-   diff. Consolidate native Windows validation/host/terminal work into that plan; retain the
-   distinction between intended targets and platforms actually tested.
+1. Read this hand-off, `AGENTS.md`, and the design's shared implementation plan. Consolidate
+   native Windows validation/host/terminal work into that plan; retain the distinction
+   between intended targets and platforms actually tested.
 2. Establish native macOS/Linux/Windows build and runtime evidence using pinned toolchains.
    Adapt coverage tooling and isolate demonstrated platform differences. Do not infer Swift
    engine portability from networking-library support or vice versa.

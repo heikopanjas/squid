@@ -12,7 +12,7 @@
 
 Squid is a Swift 6 structured-document engine for transforming org-mode and Markdown documents into internal representations that can power a highly customizable editor.
 
-The planned extension brings general text and standalone source code into the same document-processing architecture. General text remains verbatim; source code gains optional language analysis through the Language Server Protocol (LSP). These capabilities are design targets and are not implemented in v0.4.0. The extension concerns the reusable engine; a native editing surface remains separate work.
+The planned extension brings general text and standalone source code into the same document-processing architecture. General text remains verbatim; source code gains optional language analysis through the Language Server Protocol (LSP). These capabilities are design targets and are not yet implemented. The extension concerns the reusable engine; a native editing surface remains separate work.
 
 Squid is intended to provide the shared document and editing foundation for terminal and graphical editors. Both frontends should use the same source storage, editing operations, and analysis while maintaining their own input handling and layout. The staged delivery plan is in [Shared Editor Implementation Plan](#shared-editor-implementation-plan).
 

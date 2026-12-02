@@ -4,6 +4,30 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:28 CET, readme, license, and documentation cleanup)
+
+- added `README.md` with features, status, requirements, installation, usage, modules, and
+  development commands; the usage example was compiled and run against the package
+- added an MIT `LICENSE` without a year in the copyright notice, and recorded the license
+  in `AGENTS.md`
+- filled the `AGENTS.md` placeholders: code review before commits, project-specific
+  security rules, and documentation requirements for comments, DocC api docs, the design
+  doc, and the readme
+- replaced the version-pinned "not implemented in v0.4.0" wording in the design doc and
+  `AGENTS.md` with "not yet implemented"
+- replaced the hand-off's "repository state at hand-off" section with the current state,
+  since all hand-off work is committed
+- rationale: prepare the public repository for readers and keep status statements from
+  going stale with each version
+- version remains 0.5.0: documentation and licensing only, with no code changes
+
+### 2026-12-02 (v0.5.0, 08:16 CET, release branch)
+
+- reserved the remote `main` branch for releases; `develop` takes all regular work
+- removed the local `main` branch; `develop` is the only local branch
+- rationale: keep release history separate from ongoing development
+- version remains 0.5.0: workflow convention only, with no code changes
+
 ### 2026-12-02 (v0.5.0, 08:15 CET, github remote and develop branch)
 
 - added the github remote `origin` and made `develop` the default branch; `main` also
