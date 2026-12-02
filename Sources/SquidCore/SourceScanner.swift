@@ -1,9 +1,9 @@
-package extension Character {
+extension Character {
     /// The line terminators Squid recognizes: LF, CR, and CRLF.
     ///
     /// Deliberately narrower than `Character.isNewline`, which also matches
     /// VT, FF, NEL, LS, and PS — none of which terminate a line in org or Markdown.
-    var isLineTerminator: Bool {
+    package var isLineTerminator: Bool {
         return self == "\n" || self == "\r" || self == "\r\n"
     }
 }
@@ -72,7 +72,8 @@ package struct SourceScanner: Sendable {
         let character = self.text[self.index]
         self.text.formIndex(after: &self.index)
         let offset = self.location.utf8Offset + character.utf8.count
-        self.location = character.isLineTerminator == true
+        self.location =
+            character.isLineTerminator == true
             ? SourceLocation(utf8Offset: offset, line: self.location.line + 1, column: 1)
             : SourceLocation(utf8Offset: offset, line: self.location.line, column: self.location.column + 1)
         return character
@@ -84,7 +85,7 @@ package struct SourceScanner: Sendable {
         while let character = self.current, predicate(character) == true {
             self.advance()
         }
-        return self.text[start..<self.index]
+        return self.text[start ..< self.index]
     }
 
     package mutating func advanceToEnd() -> Void {
@@ -99,7 +100,8 @@ package struct SourceScanner: Sendable {
                 self = checkpoint
                 return false
             }
-            let matches = caseInsensitive == true
+            let matches =
+                caseInsensitive == true
                 ? actual.lowercased() == expected.lowercased()
                 : actual == expected
             guard matches == true else {
@@ -125,6 +127,6 @@ package struct SourceScanner: Sendable {
     }
 
     package func text(from start: Substring.Index) -> Substring {
-        return self.text[start..<self.index]
+        return self.text[start ..< self.index]
     }
 }

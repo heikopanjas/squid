@@ -1,6 +1,7 @@
-import Testing
 import SquidCore
 import SquidMarkdown
+import Testing
+
 @testable import SquidNormalize
 
 struct MarkdownNormalizationTests {

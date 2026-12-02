@@ -8,32 +8,32 @@ public enum OrgEmphasisMarker: Sendable, Equatable {
     case plus
 }
 
-public extension OrgEmphasisMarker {
-    var character: Character {
+extension OrgEmphasisMarker {
+    public var character: Character {
         switch self {
-        case .asterisk:
-            return "*"
-        case .slash:
-            return "/"
-        case .underscore:
-            return "_"
-        case .plus:
-            return "+"
+            case .asterisk:
+                return "*"
+            case .slash:
+                return "/"
+            case .underscore:
+                return "_"
+            case .plus:
+                return "+"
         }
     }
 
-    init?(character: Character) {
+    public init?(character: Character) {
         switch character {
-        case "*":
-            self = .asterisk
-        case "/":
-            self = .slash
-        case "_":
-            self = .underscore
-        case "+":
-            self = .plus
-        default:
-            return nil
+            case "*":
+                self = .asterisk
+            case "/":
+                self = .slash
+            case "_":
+                self = .underscore
+            case "+":
+                self = .plus
+            default:
+                return nil
         }
     }
 }

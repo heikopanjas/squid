@@ -1,6 +1,7 @@
 import Foundation
-import Testing
 import SquidIndex
+import Testing
+
 @testable import SquidReferences
 
 struct ReferenceTargetTests {

@@ -133,7 +133,8 @@ struct OrgBlockParser {
             if scanner.current == " " {
                 scanner.advance()
             }
-        } else {
+        }
+        else {
             scanner = beforeKeyword
         }
 
@@ -161,15 +162,17 @@ struct OrgBlockParser {
             tags = parsedTags
             tagsSpan = SourceSpan(start: lastWord.start, end: lastWord.end)
             if words.count == 1 {
-                titleText = line.text[restStartIndex..<restStartIndex]
+                titleText = line.text[restStartIndex ..< restStartIndex]
                 titleSpan = SourceSpan(start: restStart, end: restStart)
-            } else {
+            }
+            else {
                 let priorWord = words[words.count - 2]
-                titleText = line.text[restStartIndex..<priorWord.endIndex]
+                titleText = line.text[restStartIndex ..< priorWord.endIndex]
                 titleSpan = SourceSpan(start: restStart, end: priorWord.end)
             }
-        } else {
-            titleText = line.text[restStartIndex..<scanner.index]
+        }
+        else {
+            titleText = line.text[restStartIndex ..< scanner.index]
             titleSpan = restSpan
         }
 
@@ -236,7 +239,7 @@ struct OrgBlockParser {
         let argsStartIndex = scanner.index
         let argsStart = scanner.location
         scanner.advanceToEnd()
-        let headerArguments = beginLine.text[argsStartIndex..<scanner.index]
+        let headerArguments = beginLine.text[argsStartIndex ..< scanner.index]
         let headerArgumentsSpan: SourceSpan? = headerArguments.isEmpty == true ? nil : SourceSpan(start: argsStart, end: scanner.location)
 
         let indentation = beginLine.leadingSpaceCount
@@ -270,7 +273,8 @@ struct OrgBlockParser {
         let bodySpan: SourceSpan?
         if let firstBodyLine = bodyLines.first, let lastBodyLine = bodyLines.last {
             bodySpan = SourceSpan(start: firstBodyLine.span.start, end: lastBodyLine.span.end)
-        } else {
+        }
+        else {
             bodySpan = nil
         }
 
@@ -299,18 +303,18 @@ struct OrgBlockParser {
         }
 
         switch first {
-        case "|":
-            return true
-        case ":":
-            return Self.isDrawerLine(content)
-        case "#":
-            if content.hasPrefix("#+") == true {
+            case "|":
                 return true
-            }
-            let afterHash = content.dropFirst()
-            return afterHash.isEmpty == true || afterHash.first == " "
-        default:
-            return false
+            case ":":
+                return Self.isDrawerLine(content)
+            case "#":
+                if content.hasPrefix("#+") == true {
+                    return true
+                }
+                let afterHash = content.dropFirst()
+                return afterHash.isEmpty == true || afterHash.first == " "
+            default:
+                return false
         }
     }
 
@@ -357,12 +361,12 @@ struct OrgBlockParser {
     /// are still one list, not a new one starting every item.
     private static func sameListFamily(_ a: ListMarkerMatch.Family, _ b: ListMarkerMatch.Family) -> Bool {
         switch (a, b) {
-        case (.unordered(let ac), .unordered(let bc)):
-            return ac == bc
-        case (.ordered(let ad, _), .ordered(let bd, _)):
-            return ad == bd
-        default:
-            return false
+            case (.unordered(let ac), .unordered(let bc)):
+                return ac == bc
+            case (.ordered(let ad, _), .ordered(let bd, _)):
+                return ad == bd
+            default:
+                return false
         }
     }
 
@@ -458,10 +462,10 @@ struct OrgBlockParser {
         let lastConsumedLine = reader.lines[reader.position - 1]
         let kind: OrgListKind
         switch firstMarker.family {
-        case .unordered(let marker):
-            kind = .unordered(marker: marker)
-        case .ordered(let delimiter, let number):
-            kind = .ordered(delimiter: delimiter, start: number)
+            case .unordered(let marker):
+                kind = .unordered(marker: marker)
+            case .ordered(let delimiter, let number):
+                kind = .ordered(delimiter: delimiter, start: number)
         }
         return OrgList(
             kind: kind,
@@ -488,7 +492,7 @@ struct OrgBlockParser {
         // stars), not to be confused with stripping *continuation* lines
         // below, which must stay raw and unstripped.
         var contentScanner = SourceScanner(markerLine.text, startingAt: markerLine.span.start)
-        for _ in 0..<contentIndent {
+        for _ in 0 ..< contentIndent {
             contentScanner.advance()
         }
         var fragments: [ContentFragment] = [
@@ -525,7 +529,8 @@ struct OrgBlockParser {
                     break loop
                 }
                 let afterMarker = Self.listMarker(afterRun)
-                let absorbBySameFamily = afterRun.leadingSpaceCount == itemIndent
+                let absorbBySameFamily =
+                    afterRun.leadingSpaceCount == itemIndent
                     && afterMarker.map { Self.sameListFamily($0.family, marker.family) } == true
                 let absorbByIndent = afterRun.leadingSpaceCount >= contentIndent
                 guard absorbByIndent == true || absorbBySameFamily == true else {

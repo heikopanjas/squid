@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidMarkdown
 
 /// Block-level round-trip fixtures for lists — flat, nested, loose, ordered
@@ -30,7 +31,7 @@ struct MarkdownListRoundTripTests {
         "-   item",
         "   - item",
         "    - item",
-        "- one\n  - two\n    - three",
+        "- one\n  - two\n    - three"
     ]
 
     @Test(arguments: Self.fixtures)
@@ -48,8 +49,8 @@ struct MarkdownListRoundTripTests {
     }
 }
 
-private extension MarkdownBlockParser {
-    func parseTree(_ source: String) -> MarkdownSyntaxTree {
+extension MarkdownBlockParser {
+    fileprivate func parseTree(_ source: String) -> MarkdownSyntaxTree {
         return MarkdownSyntaxTree(source: source, nodes: self.parse(source))
     }
 }

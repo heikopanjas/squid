@@ -14,21 +14,21 @@ public enum MarkdownNode: Sendable, Equatable {
     case unknown(MarkdownUnknownLines)
 }
 
-public extension MarkdownNode {
-    var fullSpan: SourceSpan {
+extension MarkdownNode {
+    public var fullSpan: SourceSpan {
         switch self {
-        case .heading(let node):
-            return node.fullSpan
-        case .paragraph(let node):
-            return node.fullSpan
-        case .fencedCodeBlock(let node):
-            return node.fullSpan
-        case .list(let node):
-            return node.fullSpan
-        case .blank(let node):
-            return node.fullSpan
-        case .unknown(let node):
-            return node.fullSpan
+            case .heading(let node):
+                return node.fullSpan
+            case .paragraph(let node):
+                return node.fullSpan
+            case .fencedCodeBlock(let node):
+                return node.fullSpan
+            case .list(let node):
+                return node.fullSpan
+            case .blank(let node):
+                return node.fullSpan
+            case .unknown(let node):
+                return node.fullSpan
         }
     }
 }

@@ -4,6 +4,18 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:38 CET, swift-format pass)
+
+- formatted `Sources/`, `Tests/`, and `Package.swift` with `swift format` under the
+  existing `.swift-format` configuration, clearing all 486 strict lint findings
+- changes are formatting only: import order, trailing commas, spacing, line breaks before
+  `else`, wrapped expressions, and access modifiers moved from extensions onto their
+  members
+- all tests pass and coverage stays at 100% (894 regions; lines rose from 2488 to 2507
+  through re-wrapping)
+- rationale: CI enforces strict lint, so the code must pass it first
+- version remains 0.5.0: no behavior or api changes
+
 ### 2026-12-02 (v0.5.0, 08:28 CET, readme, license, and documentation cleanup)
 
 - added `README.md` with features, status, requirements, installation, usage, modules, and

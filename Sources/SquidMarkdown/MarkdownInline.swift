@@ -8,17 +8,17 @@ public enum MarkdownInline: Sendable, Equatable {
     case codeSpan(MarkdownCodeSpan)
 }
 
-public extension MarkdownInline {
-    var span: SourceSpan {
+extension MarkdownInline {
+    public var span: SourceSpan {
         switch self {
-        case .text(let node):
-            return node.span
-        case .link(let node):
-            return node.span
-        case .emphasis(let node):
-            return node.span
-        case .codeSpan(let node):
-            return node.span
+            case .text(let node):
+                return node.span
+            case .link(let node):
+                return node.span
+            case .emphasis(let node):
+                return node.span
+            case .codeSpan(let node):
+                return node.span
         }
     }
 }

@@ -5,24 +5,24 @@ public enum OrgLiteralMarker: Sendable, Equatable {
     case equals
 }
 
-public extension OrgLiteralMarker {
-    var character: Character {
+extension OrgLiteralMarker {
+    public var character: Character {
         switch self {
-        case .tilde:
-            return "~"
-        case .equals:
-            return "="
+            case .tilde:
+                return "~"
+            case .equals:
+                return "="
         }
     }
 
-    init?(character: Character) {
+    public init?(character: Character) {
         switch character {
-        case "~":
-            self = .tilde
-        case "=":
-            self = .equals
-        default:
-            return nil
+            case "~":
+                self = .tilde
+            case "=":
+                self = .equals
+            default:
+                return nil
         }
     }
 }

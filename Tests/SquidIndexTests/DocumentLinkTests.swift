@@ -1,6 +1,7 @@
 import Foundation
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidIndex
 
 struct DocumentLinkTests {

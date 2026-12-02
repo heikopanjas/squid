@@ -8,17 +8,17 @@ public enum OrgInline: Sendable, Equatable {
     case literal(OrgLiteral)
 }
 
-public extension OrgInline {
-    var span: SourceSpan {
+extension OrgInline {
+    public var span: SourceSpan {
         switch self {
-        case .text(let node):
-            return node.span
-        case .link(let node):
-            return node.span
-        case .emphasis(let node):
-            return node.span
-        case .literal(let node):
-            return node.span
+            case .text(let node):
+                return node.span
+            case .link(let node):
+                return node.span
+            case .emphasis(let node):
+                return node.span
+            case .literal(let node):
+                return node.span
         }
     }
 }

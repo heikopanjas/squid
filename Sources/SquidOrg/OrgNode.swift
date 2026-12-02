@@ -14,21 +14,21 @@ public enum OrgNode: Sendable, Equatable {
     case unknown(OrgUnknownLines)
 }
 
-public extension OrgNode {
-    var fullSpan: SourceSpan {
+extension OrgNode {
+    public var fullSpan: SourceSpan {
         switch self {
-        case .heading(let node):
-            return node.fullSpan
-        case .paragraph(let node):
-            return node.fullSpan
-        case .sourceBlock(let node):
-            return node.fullSpan
-        case .list(let node):
-            return node.fullSpan
-        case .blank(let node):
-            return node.fullSpan
-        case .unknown(let node):
-            return node.fullSpan
+            case .heading(let node):
+                return node.fullSpan
+            case .paragraph(let node):
+                return node.fullSpan
+            case .sourceBlock(let node):
+                return node.fullSpan
+            case .list(let node):
+                return node.fullSpan
+            case .blank(let node):
+                return node.fullSpan
+            case .unknown(let node):
+                return node.fullSpan
         }
     }
 }

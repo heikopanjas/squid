@@ -9,22 +9,22 @@ public enum MarkdownEmphasisMarker: Sendable, Equatable {
     case doubleUnderscore
 }
 
-public extension MarkdownEmphasisMarker {
-    var character: Character {
+extension MarkdownEmphasisMarker {
+    public var character: Character {
         switch self {
-        case .asterisk, .doubleAsterisk:
-            return "*"
-        case .underscore, .doubleUnderscore:
-            return "_"
+            case .asterisk, .doubleAsterisk:
+                return "*"
+            case .underscore, .doubleUnderscore:
+                return "_"
         }
     }
 
-    var length: Int {
+    public var length: Int {
         switch self {
-        case .asterisk, .underscore:
-            return 1
-        case .doubleAsterisk, .doubleUnderscore:
-            return 2
+            case .asterisk, .underscore:
+                return 1
+            case .doubleAsterisk, .doubleUnderscore:
+                return 2
         }
     }
 }

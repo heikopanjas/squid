@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidMarkdown
 
 struct MarkdownRoundTripTests {
@@ -19,7 +20,7 @@ struct MarkdownRoundTripTests {
         "  ```swift\n  indented body\n  ```",
         "# See [a](b \"c\")\n\nParagraph with [a link](dest) inline and [unterminated\n",
         "A *em* **strong** `code` paragraph.\n",
-        "- one\n  - nested\n- two\n\n1. ordered\n2. items\n",
+        "- one\n  - nested\n- two\n\n1. ordered\n2. items\n"
     ]
 
     @Test(arguments: Self.fixtures)
@@ -44,8 +45,8 @@ struct MarkdownRoundTripTests {
     }
 }
 
-private extension MarkdownBlockParser {
-    func parseTree(_ source: String) -> MarkdownSyntaxTree {
+extension MarkdownBlockParser {
+    fileprivate func parseTree(_ source: String) -> MarkdownSyntaxTree {
         return MarkdownSyntaxTree(source: source, nodes: self.parse(source))
     }
 }

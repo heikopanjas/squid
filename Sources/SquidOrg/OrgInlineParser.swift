@@ -83,7 +83,7 @@ enum OrgInlineParser {
         }
 
         if runStartIndex < scanner.index {
-            let chunk = scanner.text[runStartIndex..<scanner.index]
+            let chunk = scanner.text[runStartIndex ..< scanner.index]
             result.append(.text(OrgText(text: String(chunk), span: SourceSpan(start: runStart, end: scanner.location))))
         }
 
@@ -102,7 +102,7 @@ enum OrgInlineParser {
         in scanner: SourceScanner
     ) -> Void {
         if runStartIndex < checkpoint.index {
-            let chunk = scanner.text[runStartIndex..<checkpoint.index]
+            let chunk = scanner.text[runStartIndex ..< checkpoint.index]
             result.append(.text(OrgText(text: String(chunk), span: SourceSpan(start: runStart, end: checkpoint.location))))
         }
         result.append(node)
@@ -116,8 +116,8 @@ enum OrgInlineParser {
     /// well-formed.
     private static func parseLink(_ scanner: inout SourceScanner) -> OrgLink? {
         let linkStart = scanner.location
-        scanner.advance() // first [
-        scanner.advance() // second [
+        scanner.advance()  // first [
+        scanner.advance()  // second [
 
         let targetStartIndex = scanner.index
         let targetStart = scanner.location
@@ -128,9 +128,9 @@ enum OrgInlineParser {
         guard scanner.current == "]" else {
             return nil
         }
-        let target = String(scanner.text[targetStartIndex..<scanner.index])
+        let target = String(scanner.text[targetStartIndex ..< scanner.index])
         let targetSpan = SourceSpan(start: targetStart, end: scanner.location)
-        scanner.advance() // closing ] of the target
+        scanner.advance()  // closing ] of the target
 
         if scanner.matchCharacter("]") == true {
             return OrgLink(
@@ -154,9 +154,9 @@ enum OrgInlineParser {
         guard scanner.current == "]" else {
             return nil
         }
-        let labelText = scanner.text[labelStartIndex..<scanner.index]
+        let labelText = scanner.text[labelStartIndex ..< scanner.index]
         let labelEnd = scanner.location
-        scanner.advance() // first closing ] of the label
+        scanner.advance()  // first closing ] of the label
         guard scanner.matchCharacter("]") == true else {
             return nil
         }
@@ -194,7 +194,7 @@ enum OrgInlineParser {
         }
 
         let start = scanner.location
-        scanner.advance() // opening marker
+        scanner.advance()  // opening marker
 
         // A marker immediately followed by the same marker is not an opener.
         // Combined with the non-whitespace check below, this guarantees
@@ -217,12 +217,12 @@ enum OrgInlineParser {
         guard scanner.current == character else {
             return nil
         }
-        guard let lastContentCharacter = scanner.text[contentStartIndex..<scanner.index].last, lastContentCharacter.isWhitespace == false else {
+        guard let lastContentCharacter = scanner.text[contentStartIndex ..< scanner.index].last, lastContentCharacter.isWhitespace == false else {
             return nil
         }
 
         let contentEnd = scanner.location
-        scanner.advance() // closing marker
+        scanner.advance()  // closing marker
         guard Self.hasValidOrgPostChar(scanner) else {
             return nil
         }
@@ -247,7 +247,7 @@ enum OrgInlineParser {
         }
 
         let start = scanner.location
-        scanner.advance() // opening marker
+        scanner.advance()  // opening marker
 
         guard let firstContentCharacter = scanner.current, firstContentCharacter.isWhitespace == false, firstContentCharacter != character else {
             return nil
@@ -259,13 +259,13 @@ enum OrgInlineParser {
         guard scanner.current == character else {
             return nil
         }
-        guard let lastContentCharacter = scanner.text[contentStartIndex..<scanner.index].last, lastContentCharacter.isWhitespace == false else {
+        guard let lastContentCharacter = scanner.text[contentStartIndex ..< scanner.index].last, lastContentCharacter.isWhitespace == false else {
             return nil
         }
 
         let contentEnd = scanner.location
-        let text = String(scanner.text[contentStartIndex..<scanner.index])
-        scanner.advance() // closing marker
+        let text = String(scanner.text[contentStartIndex ..< scanner.index])
+        scanner.advance()  // closing marker
         guard Self.hasValidOrgPostChar(scanner) else {
             return nil
         }

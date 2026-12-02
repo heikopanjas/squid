@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidMarkdown
 
 /// Verifies that every top-level `MarkdownInline` node's `span`, sliced
@@ -32,7 +33,7 @@ struct MarkdownInlineRoundTripTests {
         "snake_case_word",
         "__init__",
         "*ab* cd* ef",
-        "`a``b`",
+        "`a``b`"
     ]
 
     @Test(arguments: Self.fixtures)
@@ -46,6 +47,6 @@ struct MarkdownInlineRoundTripTests {
         let utf8 = source.utf8
         let start = utf8.index(utf8.startIndex, offsetBy: span.start.utf8Offset)
         let end = utf8.index(utf8.startIndex, offsetBy: span.end.utf8Offset)
-        return String(decoding: utf8[start..<end], as: UTF8.self)
+        return String(decoding: utf8[start ..< end], as: UTF8.self)
     }
 }

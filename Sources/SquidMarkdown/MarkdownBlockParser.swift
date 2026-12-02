@@ -104,7 +104,7 @@ struct MarkdownBlockParser {
         scanner.advance(while: { $0 == " " })
         let markerStart = scanner.location
         let hashes = scanner.advance(while: { $0 == "#" })
-        guard (1...6).contains(hashes.count) == true else {
+        guard (1 ... 6).contains(hashes.count) == true else {
             return nil
         }
         let markerSpan = scanner.span(from: markerStart)
@@ -138,15 +138,17 @@ struct MarkdownBlockParser {
         if let lastWord = words.last, lastWord.text.isEmpty == false, lastWord.text.allSatisfy({ $0 == "#" }) == true {
             closingSequenceSpan = SourceSpan(start: lastWord.start, end: lastWord.end)
             if words.count == 1 {
-                titleText = line.text[restStartIndex..<restStartIndex]
+                titleText = line.text[restStartIndex ..< restStartIndex]
                 titleSpan = SourceSpan(start: restStart, end: restStart)
-            } else {
+            }
+            else {
                 let priorWord = words[words.count - 2]
-                titleText = line.text[restStartIndex..<priorWord.endIndex]
+                titleText = line.text[restStartIndex ..< priorWord.endIndex]
                 titleSpan = SourceSpan(start: restStart, end: priorWord.end)
             }
-        } else {
-            titleText = line.text[restStartIndex..<scanner.index]
+        }
+        else {
+            titleText = line.text[restStartIndex ..< scanner.index]
             titleSpan = restSpan
         }
 
@@ -204,7 +206,7 @@ struct MarkdownBlockParser {
         let infoStartIndex = scanner.index
         let infoStart = scanner.location
         scanner.advanceToEnd()
-        let infoString = beginLine.text[infoStartIndex..<scanner.index]
+        let infoString = beginLine.text[infoStartIndex ..< scanner.index]
         let infoStringSpan: SourceSpan? = infoString.isEmpty == true ? nil : SourceSpan(start: infoStart, end: scanner.location)
 
         let indentation = beginLine.leadingSpaceCount
@@ -237,7 +239,8 @@ struct MarkdownBlockParser {
         let bodySpan: SourceSpan?
         if let firstBodyLine = bodyLines.first, let lastBodyLine = bodyLines.last {
             bodySpan = SourceSpan(start: firstBodyLine.span.start, end: lastBodyLine.span.end)
-        } else {
+        }
+        else {
             bodySpan = nil
         }
 
@@ -280,7 +283,7 @@ struct MarkdownBlockParser {
 
     static func isOutOfScopeBlockStarter(_ line: SourceLine) -> Bool {
         if line.leadingSpaceCount >= 4 {
-            return true // indented code block
+            return true  // indented code block
         }
 
         let content = line.text.drop(while: { $0 == " " })
@@ -289,18 +292,18 @@ struct MarkdownBlockParser {
         }
 
         switch first {
-        case ">", "<":
-            return true
-        case "-", "*", "_", "=":
-            // The list-marker-shaped half of "-"/"*" is handled earlier in
-            // the dispatch chain by `topLevelListMarker`, which always runs
-            // first — by the time this function is reached, a marker
-            // immediately followed by a space has already been claimed, so
-            // only the thematic-break/setext-underline shape is left to
-            // check here.
-            return Self.isBreakOrUnderlineLine(content)
-        default:
-            return false
+            case ">", "<":
+                return true
+            case "-", "*", "_", "=":
+                // The list-marker-shaped half of "-"/"*" is handled earlier in
+                // the dispatch chain by `topLevelListMarker`, which always runs
+                // first — by the time this function is reached, a marker
+                // immediately followed by a space has already been claimed, so
+                // only the thematic-break/setext-underline shape is left to
+                // check here.
+                return Self.isBreakOrUnderlineLine(content)
+            default:
+                return false
         }
     }
 
@@ -338,12 +341,12 @@ struct MarkdownBlockParser {
     /// continues the list regardless of an ordered item's own number.
     private static func sameListFamily(_ a: ListMarkerMatch.Family, _ b: ListMarkerMatch.Family) -> Bool {
         switch (a, b) {
-        case (.unordered(let ac), .unordered(let bc)):
-            return ac == bc
-        case (.ordered(let ad, _), .ordered(let bd, _)):
-            return ad == bd
-        default:
-            return false
+            case (.unordered(let ac), .unordered(let bc)):
+                return ac == bc
+            case (.ordered(let ad, _), .ordered(let bd, _)):
+                return ad == bd
+            default:
+                return false
         }
     }
 
@@ -451,10 +454,10 @@ struct MarkdownBlockParser {
         let lastConsumedLine = reader.lines[reader.position - 1]
         let kind: MarkdownListKind
         switch firstMarker.family {
-        case .unordered(let marker):
-            kind = .unordered(marker: marker)
-        case .ordered(let delimiter, let number):
-            kind = .ordered(delimiter: delimiter, start: number)
+            case .unordered(let marker):
+                kind = .unordered(marker: marker)
+            case .ordered(let delimiter, let number):
+                kind = .ordered(delimiter: delimiter, start: number)
         }
         return MarkdownList(
             kind: kind,
@@ -479,7 +482,7 @@ struct MarkdownBlockParser {
 
         var blocks: [MarkdownNode] = []
         var contentScanner = SourceScanner(markerLine.text, startingAt: markerLine.span.start)
-        for _ in 0..<contentIndent {
+        for _ in 0 ..< contentIndent {
             contentScanner.advance()
         }
         var fragments: [ContentFragment] = [
@@ -516,7 +519,8 @@ struct MarkdownBlockParser {
                     break loop
                 }
                 let afterMarker = Self.rawListMarker(afterRun)
-                let absorbBySameFamily = afterRun.leadingSpaceCount == itemIndent
+                let absorbBySameFamily =
+                    afterRun.leadingSpaceCount == itemIndent
                     && afterMarker.map { Self.sameListFamily($0.family, marker.family) } == true
                 let absorbByIndent = afterRun.leadingSpaceCount >= contentIndent
                 guard absorbByIndent == true || absorbBySameFamily == true else {

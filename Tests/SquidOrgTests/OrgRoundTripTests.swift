@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidOrg
 
 struct OrgRoundTripTests {
@@ -19,7 +20,7 @@ struct OrgRoundTripTests {
         "\n\n\n",
         "  #+BEGIN_SRC swift\n  indented body\n  #+END_SRC",
         "A *bold* /italic/ ~code~ =verbatim= _underline_ +strike+ paragraph.\n",
-        "- one\n  - nested\n- two\n\n1. ordered\n2. items\n",
+        "- one\n  - nested\n- two\n\n1. ordered\n2. items\n"
     ]
 
     @Test(arguments: Self.fixtures)
@@ -44,8 +45,8 @@ struct OrgRoundTripTests {
     }
 }
 
-private extension OrgBlockParser {
-    func parseTree(_ source: String) -> OrgSyntaxTree {
+extension OrgBlockParser {
+    fileprivate func parseTree(_ source: String) -> OrgSyntaxTree {
         return OrgSyntaxTree(source: source, nodes: self.parse(source))
     }
 }

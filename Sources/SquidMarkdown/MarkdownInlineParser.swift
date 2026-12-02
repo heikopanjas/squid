@@ -87,7 +87,7 @@ enum MarkdownInlineParser {
         }
 
         if runStartIndex < scanner.index {
-            let chunk = scanner.text[runStartIndex..<scanner.index]
+            let chunk = scanner.text[runStartIndex ..< scanner.index]
             result.append(.text(MarkdownText(text: String(chunk), span: SourceSpan(start: runStart, end: scanner.location))))
         }
 
@@ -106,7 +106,7 @@ enum MarkdownInlineParser {
         in scanner: SourceScanner
     ) -> Void {
         if runStartIndex < checkpoint.index {
-            let chunk = scanner.text[runStartIndex..<checkpoint.index]
+            let chunk = scanner.text[runStartIndex ..< checkpoint.index]
             result.append(.text(MarkdownText(text: String(chunk), span: SourceSpan(start: runStart, end: checkpoint.location))))
         }
         result.append(node)
@@ -125,7 +125,7 @@ enum MarkdownInlineParser {
     }
 
     private static func advance(_ scanner: inout SourceScanner, by count: Int) -> Void {
-        for _ in 0..<count {
+        for _ in 0 ..< count {
             scanner.advance()
         }
     }
@@ -182,7 +182,7 @@ enum MarkdownInlineParser {
     /// copy the caller discards on failure — if the link is not well-formed.
     private static func parseLink(_ scanner: inout SourceScanner) -> MarkdownLink? {
         let linkStart = scanner.location
-        scanner.advance() // '['
+        scanner.advance()  // '['
 
         let labelStartIndex = scanner.index
         let labelStart = scanner.location
@@ -207,9 +207,9 @@ enum MarkdownInlineParser {
         guard depth == 0, scanner.current == "]" else {
             return nil
         }
-        let labelRaw = scanner.text[labelStartIndex..<scanner.index]
+        let labelRaw = scanner.text[labelStartIndex ..< scanner.index]
         let labelSpan = SourceSpan(start: labelStart, end: scanner.location)
-        scanner.advance() // ']'
+        scanner.advance()  // ']'
 
         // No whitespace is allowed between the label and the opening '('.
         guard scanner.matchCharacter("(") == true else {
@@ -225,8 +225,8 @@ enum MarkdownInlineParser {
             guard scanner.current == ">" else {
                 return nil
             }
-            destination = scanner.text[start..<scanner.index]
-            scanner.advance() // '>'
+            destination = scanner.text[start ..< scanner.index]
+            scanner.advance()  // '>'
         }
         else {
             let start = scanner.index
@@ -243,7 +243,7 @@ enum MarkdownInlineParser {
                 }
                 scanner.advance()
             }
-            destination = scanner.text[start..<scanner.index]
+            destination = scanner.text[start ..< scanner.index]
         }
         let destinationSpan = SourceSpan(start: destinationStart, end: scanner.location)
 
@@ -254,7 +254,7 @@ enum MarkdownInlineParser {
         if let opening = scanner.current, opening == "\"" || opening == "'" || opening == "(" {
             let closing: Character = opening == "(" ? ")" : opening
             let titleStart = scanner.location
-            scanner.advance() // opening delimiter
+            scanner.advance()  // opening delimiter
             let contentStart = scanner.index
             while let character = scanner.current, character != closing {
                 if character == "\\", scanner.peek(1) != nil {
@@ -265,8 +265,8 @@ enum MarkdownInlineParser {
             guard scanner.current == closing else {
                 return nil
             }
-            title = String(scanner.text[contentStart..<scanner.index])
-            scanner.advance() // closing delimiter
+            title = String(scanner.text[contentStart ..< scanner.index])
+            scanner.advance()  // closing delimiter
             titleSpan = SourceSpan(start: titleStart, end: scanner.location)
             scanner.advance(while: { $0 == " " })
         }
@@ -330,7 +330,7 @@ enum MarkdownInlineParser {
         guard Self.matchesDelimiter(scanner, character: character, length: length) else {
             return nil
         }
-        guard let lastContentCharacter = scanner.text[contentStartIndex..<scanner.index].last, lastContentCharacter.isWhitespace == false else {
+        guard let lastContentCharacter = scanner.text[contentStartIndex ..< scanner.index].last, lastContentCharacter.isWhitespace == false else {
             return nil
         }
 
@@ -372,7 +372,7 @@ enum MarkdownInlineParser {
                 // more content, e.g. the middle "``" in "`a``b`".
                 continue
             }
-            let text = String(scanner.text[contentStartIndex..<closingCheckpoint.index])
+            let text = String(scanner.text[contentStartIndex ..< closingCheckpoint.index])
             return MarkdownCodeSpan(
                 text: text,
                 contentSpan: SourceSpan(start: contentStart, end: closingCheckpoint.location),

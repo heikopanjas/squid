@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidOrg
 
 /// Block-level round-trip fixtures for lists — flat, nested, loose, and
@@ -28,7 +29,7 @@ struct OrgListRoundTripTests {
         "- one\n    - over-indented",
         "- one\n  - nested\n+ two",
         "-   item",
-        "  * nested item",
+        "  * nested item"
     ]
 
     @Test(arguments: Self.fixtures)
@@ -46,8 +47,8 @@ struct OrgListRoundTripTests {
     }
 }
 
-private extension OrgBlockParser {
-    func parseTree(_ source: String) -> OrgSyntaxTree {
+extension OrgBlockParser {
+    fileprivate func parseTree(_ source: String) -> OrgSyntaxTree {
         return OrgSyntaxTree(source: source, nodes: self.parse(source))
     }
 }

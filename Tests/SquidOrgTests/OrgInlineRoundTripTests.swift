@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidOrg
 
 /// Verifies that every top-level `OrgInline` node's `span`, sliced directly
@@ -31,7 +32,7 @@ struct OrgInlineRoundTripTests {
         "/usr/local/bin",
         "snake_case_word",
         "__init__",
-        "*ab* cd* ef",
+        "*ab* cd* ef"
     ]
 
     @Test(arguments: Self.fixtures)
@@ -45,6 +46,6 @@ struct OrgInlineRoundTripTests {
         let utf8 = source.utf8
         let start = utf8.index(utf8.startIndex, offsetBy: span.start.utf8Offset)
         let end = utf8.index(utf8.startIndex, offsetBy: span.end.utf8Offset)
-        return String(decoding: utf8[start..<end], as: UTF8.self)
+        return String(decoding: utf8[start ..< end], as: UTF8.self)
     }
 }

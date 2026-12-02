@@ -1,8 +1,9 @@
-import Testing
 import SquidCore
 import SquidIndex
 import SquidReferences
 import SquidStyle
+import Testing
+
 @testable import SquidEditor
 
 struct EditorModelTests {

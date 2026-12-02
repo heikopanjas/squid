@@ -1,6 +1,7 @@
-import Testing
 import SquidCore
 import SquidOrg
+import Testing
+
 @testable import SquidNormalize
 
 struct OrgNormalizationTests {

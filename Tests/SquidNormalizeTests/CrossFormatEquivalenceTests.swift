@@ -1,7 +1,8 @@
-import Testing
 import SquidCore
 import SquidMarkdown
 import SquidOrg
+import Testing
+
 @testable import SquidNormalize
 
 /// An org fixture and a Markdown fixture expressing the same content must

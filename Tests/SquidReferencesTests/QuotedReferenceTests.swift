@@ -1,5 +1,6 @@
-import Testing
 import SquidCore
+import Testing
+
 @testable import SquidReferences
 
 struct QuotedReferenceTests {
