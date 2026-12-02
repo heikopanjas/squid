@@ -9,9 +9,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 swift test --enable-code-coverage
 
 BIN=$(swift build --show-bin-path)
-XCTEST="$BIN/SquidPackageTests.xctest/Contents/MacOS/SquidPackageTests"
 PROFDATA="$BIN/codecov/default.profdata"
 
-xcrun llvm-cov report "$XCTEST" \
+# Swift Build emits one .xctest bundle per test target; the legacy build
+# system emits a single SquidPackageTests bundle. Cover whichever exist.
+OBJECTS=()
+for BUNDLE in "$BIN"/*.xctest; do
+  OBJECTS+=(-object "$BUNDLE/Contents/MacOS/$(basename "$BUNDLE" .xctest)")
+done
+
+xcrun llvm-cov report "${OBJECTS[@]}" \
   -instr-profile="$PROFDATA" \
   -ignore-filename-regex=".build|Tests"

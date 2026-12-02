@@ -4,6 +4,16 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-02 (v0.5.0, 08:09 CET, coverage script per-target test bundles)
+
+- `Scripts/coverage.sh` now passes every `.xctest` bundle in the bin path to `llvm-cov`
+  instead of one hardcoded `SquidPackageTests` bundle
+- restored the script's executable bit, which the rename had dropped
+- rationale: swift 6.4 builds one test bundle per test target, so the single-bundle path
+  no longer existed and the coverage gate failed after the tests passed
+- verified after the rename: all tests pass, 894 regions and 2488 lines at 100% coverage
+- version remains 0.5.0: build script only, shipped with the unreleased rename
+
 ### 2026-12-02 (v0.5.0, 08:05 CET, rename project to squid)
 
 - renamed the package and library product from `RedBook` to `Squid`, and every source
